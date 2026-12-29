@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nathan Liu</title>
-<meta name="description" content="Nathan Liu is a student and runner in Toronto. CEO of Pace, co-founder of BoxStudio, and host of a three-course lunch in a school cafeteria.">
-<meta name="theme-color" content="#3045ff">
+<meta name="description" content="Nathan Liu goes to school in Toronto, runs, and makes things. Pace, BoxStudio, and one very good school lunch.">
+<meta name="theme-color" content="#fbfbfa">
 <link rel="icon" type="image/svg+xml" href="assets/skip.svg">
 <link rel="preload" href="assets/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
@@ -20,121 +20,72 @@
   <symbol id="s-eyes" viewBox="0 0 400 360"><path d="M277.422 59.364C251.548 71.089 266.098 144 294.312 144 305.534 144 311.817 134.263 312.704 115.5 314.29 81.929 295.08 51.363 277.422 59.364M216.422 69.364C201.105 76.305 198.377 110.539 211.113 135.985 225.46 164.65 250.293 158.856 251.771 126.5 253.339 92.177 234.232 61.294 216.422 69.364"/></symbol>
 </svg>
 
-
-<div class="page" id="page">
+<main>
   <header>
-    <h1><a href="#">Nathan Liu</a></h1>
-    <p>Student in Toronto who runs, builds things for fun, and occasionally turns a school cafeteria into an eight-seat dining room.</p>
+    <h1>Nathan Liu</h1>
+    <p>I go to school in Toronto. I run, and I make things with friends.</p>
   </header>
 
-  <nav aria-label="Portfolio">
-    <ul id="index">
-      <li><a href="#pace">Pace <span>CEO</span></a>
-        <div class="note"><p>One shared record for renovation contractors and their clients, from the first quote to the final walkthrough. Clients open a link and see the same job the crew sees.</p>
-        <p><a href="https://pace-five-theta.vercel.app" target="_blank" rel="noopener">Visit Pace</a></p></div></li>
-      <li><a href="#boxstudio">BoxStudio <span>Co-founder</span></a>
-        <div class="note"><p>A company I co-founded around energetic, character-led design. Its face is Skip: a tilted box, two wide eyes, two legs mid-sprint.</p>
-        <p><a href="https://www.boxstudio.cc" target="_blank" rel="noopener">Visit BoxStudio</a></p></div></li>
-      <li><a href="#lunch">Three-course lunch <span>2026</span></a>
-        <div class="note"><p>I set a table for eight in the school cafeteria, with ceramic plates, real cutlery and sparkling water in stemmed glasses. Entirely for the bit.</p></div></li>
-      <li><a href="#software">Software <span>5 projects</span></a>
-        <div class="note"><p>Apps I’ve made because I wanted to use them. The code for each one is public.</p></div></li>
-      <li><a href="#about">About <span>A.Y. Jackson S.S.</span></a>
-        <div class="note"><p>Outside class I split my time between training runs, Pace and BoxStudio, volunteering, and committing way too hard to funny ideas with friends. Most things I make start in Figma.</p></div></li>
-    </ul>
-  </nav>
+  <ul class="cards">
+    <li><a href="#pace"><span class="pic art"></span>Pace</a></li>
+    <li><a href="#boxstudio"><span class="pic sky"><svg  viewBox="0 0 400 360" aria-hidden="true"><use href="#s-back"/><use href="#s-front"/><use href="#s-body"/><use href="#s-eyes" class="eyes"/></svg></span>BoxStudio</a></li>
+    <li><a href="#lunch"><span class="pic"><img src="assets/lunch.webp" width="1800" height="1013" alt=""></span>School lunch</a></li>
+  </ul>
+
+  <section class="card" aria-label="Experience">
+    <dl>
+      <div><dt>Pace</dt><dd>CEO</dd><dd>Now</dd></div>
+      <div><dt>BoxStudio</dt><dd>Co-founder</dd><dd>Now</dd></div>
+      <div><dt>A.Y. Jackson S.S.</dt><dd>Student</dd><dd>Now</dd></div>
+      <div><dt>Art Gallery of Ontario</dt><dd>Camp volunteer</dd><dd>2026</dd></div>
+    </dl>
+    <p>National Lifeguard, Standard First Aid, Emergency First Aid, CPR</p>
+  </section>
 
   <footer>
-    <button id="copy" type="button" data-mail="nathan.liu4@student.tdsb.on.ca" aria-label="Copy email address"><span>nathan.liu4@student.tdsb.on.ca</span> <b id="copied" role="status">Copy</b></button>
-    <ul>
-      <li><a href="https://www.figma.com/@nafen" target="_blank" rel="noopener">Figma</a></li>
-      <li><a href="https://www.instagram.com/nafenisreallycool/" target="_blank" rel="noopener">Instagram</a></li>
-      <li><a href="https://www.duolingo.com/profile/nafennnnn" target="_blank" rel="noopener">Duolingo</a></li>
-      <li><a href="https://github.com/IMX-MAX" target="_blank" rel="noopener">GitHub</a></li>
-      <li id="clock">Toronto</li>
-    </ul>
+    <button id="copy" type="button" data-mail="nathan.liu4@student.tdsb.on.ca">Copy email</button>
+    <a href="https://www.figma.com/@nafen" target="_blank" rel="noopener">Figma</a>
+    <a href="https://www.instagram.com/nafenisreallycool/" target="_blank" rel="noopener">Instagram</a>
+    <a href="https://www.duolingo.com/profile/nafennnnn" target="_blank" rel="noopener">Duolingo</a>
   </footer>
+</main>
 
-  <main id="stage">
-    <section class="home" data-view="home" aria-label="Skip running through Toronto">
-      <svg class="city" id="city" aria-hidden="true" preserveAspectRatio="xMinYMax slice">
-        <defs><pattern id="sky" width="1200" height="420" patternUnits="userSpaceOnUse">
-          <path fill="#4b5dff" d="M0 420V300h60v-40h50v60h40V210h64v110h36v-70h70v70h50V230l30-20 30 20v90h80v-60h54v60h46V200h60v120h50v-80h70v80h60v-50h60v50h50V220h64v100h46v-40h60v140Z"/>
-          <path fill="#2334d6" d="M0 420v-60h90v-70h56v70h54v-34h70v34h96c26-44 122-44 148 0h40V250l5-60h-12c-9 0-14-6-14-13s5-13 14-13h13l5-74h-4V74h5l3-74 3 74h5v16h-4l5 74h13c9 0 14 6 14 13s-5 13-14 13h-12l5 60v110h60v-96h62v96h44V230h70v130h60v-70h56v70h70v-44h64v44h46v60Z"/>
-        </pattern></defs><rect width="100%" height="100%" fill="url(#sky)"/>
-      </svg>
-      <button class="track" id="track" type="button" aria-label="Hurdles game. Press space or tap to make Skip jump.">
-    <span class="lanes" aria-hidden="true"><i></i><i></i><i></i></span>
-    <span class="marks" id="marks" aria-hidden="true"></span>
+<dialog id="pace" aria-labelledby="t-pace">
+  <div class="pic art"><img class="shot" src="assets/pace-schedule.webp" width="1700" height="832" alt="Pace schedule screen: a kitchen job laid out by week."></div>
+  <div class="text">
+    <h2 id="t-pace">Pace</h2>
+    <p>Keeps a renovation in one place for the contractor and the client, from the first quote to the final walkthrough.</p>
+    <p><a href="https://pace-five-theta.vercel.app" target="_blank" rel="noopener">Visit Pace</a></p>
+  </div>
+  <form method="dialog"><button aria-label="Close">Close</button></form>
+</dialog>
+
+<dialog id="boxstudio" aria-labelledby="t-box">
+  <button class="pic sky track" id="track" type="button" aria-label="Make Skip jump">
     <span id="hurdles" aria-hidden="true"></span>
-    <span class="shadow" id="shadow" aria-hidden="true"></span>
     <svg class="runner" id="runner" viewBox="0 0 400 360" aria-hidden="true">
       <g id="r-back"><use href="#s-back"/></g>
       <g id="r-front"><use href="#s-front"/></g>
       <use href="#s-body"/>
       <use href="#s-eyes" class="eyes"/>
     </svg>
-    <span class="score" id="score">Tap or press space to jump</span>
+    <span class="score" id="score"></span>
   </button>
-    </section>
+  <div class="text">
+    <h2 id="t-box">BoxStudio</h2>
+    <p>A company I co-founded that does playful, character-led design. This is Skip. Tap him and he jumps.</p>
+    <p><a href="https://www.boxstudio.cc" target="_blank" rel="noopener">Visit BoxStudio</a></p>
+  </div>
+  <form method="dialog"><button aria-label="Close">Close</button></form>
+</dialog>
 
-    <section class="pace" data-view="pace" aria-label="Pace" hidden>
-      <div class="shot"><img src="assets/pace-schedule.webp" width="1700" height="832" alt="Pace schedule screen: a kitchen job laid out by week, with cabinets in progress and counters, tile and paint still to come."></div>
-      <div class="order" id="order">
-          <p class="status" id="o-status" role="status">Awaiting client</p>
-          <h3>Two extra island outlets</h3>
-          <p>Wired before the counters go on.</p>
-          <dl>
-            <div><dt>Price</dt><dd>+$420</dd></div>
-            <div><dt>Finish</dt><dd>+1 day</dd></div>
-            <div><dt>Agreed total</dt><dd id="o-total">$41,848</dd></div>
-          </dl>
-          <button class="btn" id="approve" type="button">Approve change</button>
-          <small>Sample job. Try it.</small>
-        </div>
-    </section>
-
-    <section class="box" data-view="boxstudio" aria-label="BoxStudio" hidden>
-      <svg id="bigskip" viewBox="0 0 400 360" role="img" aria-label="Skip, the blue running box mascot of BoxStudio">
-        <use href="#s-back"/><use href="#s-front"/><use href="#s-body"/>
-        <g id="look"><use href="#s-eyes" class="eyes"/></g>
-      </svg>
-    </section>
-
-    <section class="lunch" data-view="lunch" aria-label="Three-course school lunch" hidden>
-      <img src="assets/lunch.webp" width="1800" height="1013" alt="A cafeteria table laid with white plates and stemmed glasses, two rotisserie chickens, a tray of tortilla chips and salsa, salad and a boxed apple pie.">
-      <ol>
-        <li><b>Garden salad</b><span>From the bag, dressed at the table</span></li>
-        <li><b>Rotisserie chicken</b><span>With tortilla chips and salsa</span></li>
-        <li><b>Apple pie</b><span>1.1 kg, served from the box</span></li>
-      </ol>
-    </section>
-
-    <section class="soft" data-view="software" aria-label="Software" hidden>
-      <ul>
-        <li><a href="https://github.com/IMX-MAX/youtube-" target="_blank" rel="noopener"><b>YouTube+</b><span>A native desktop YouTube client, built on the open-source Sonora player.</span><em>Rust</em></a></li>
-        <li><a href="https://github.com/IMX-MAX/-blank-" target="_blank" rel="noopener"><b>[blank]</b><span>A quiet music player for the records you already own, with word-synced lyrics.</span><em>TypeScript, Android</em></a></li>
-        <li><a href="https://github.com/IMX-MAX/vela" target="_blank" rel="noopener"><b>Vela</b><span>An email client on top of Gmail, with a command palette, Markdown and AI summaries.</span><em>Next.js</em></a></li>
-        <li><a href="https://github.com/IMX-MAX/pdf" target="_blank" rel="noopener"><b>Tria</b><span>A PDF editor that keeps your documents in the browser. No account.</span><em>React</em></a></li>
-        <li><a href="https://github.com/IMX-MAX/bulletin" target="_blank" rel="noopener"><b>Bulletin</b><span>A second brain, but simpler. Notes and tasks stored on your own device.</span><em>React</em></a></li>
-      </ul>
-    </section>
-
-    <section class="about" data-view="about" aria-label="About" hidden>
-      <div>
-        <h2>Experience</h2>
-        <dl>
-          <div><dt>Pace</dt><dd>CEO</dd><dd>Present</dd></div>
-          <div><dt>BoxStudio</dt><dd>Co-founder</dd><dd>Present</dd></div>
-          <div><dt>Art Gallery of Ontario</dt><dd>Summer camp volunteer</dd><dd>2026</dd></div>
-        </dl>
-      </div>
-      <div>
-        <h2>Qualified to pull you out of a pool</h2>
-        <ul><li>National Lifeguard</li><li>Standard First Aid</li><li>Emergency First Aid</li><li>CPR</li></ul>
-      </div>
-    </section>
-  </main>
-</div>
+<dialog id="lunch" aria-labelledby="t-lunch">
+  <div class="pic"><img src="assets/lunch.webp" width="1800" height="1013" alt="A cafeteria table with white plates, stemmed glasses, rotisserie chicken, chips and salsa, salad and a boxed apple pie."></div>
+  <div class="text">
+    <h2 id="t-lunch">School lunch</h2>
+    <p>Set a table for eight in the cafeteria and served three courses: salad, rotisserie chicken with chips and salsa, then apple pie. Real plates and everything.</p>
+  </div>
+  <form method="dialog"><button aria-label="Close">Close</button></form>
+</dialog>
 </body>
 </html>
