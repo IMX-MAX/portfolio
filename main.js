@@ -9,6 +9,20 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
     if (on && !d.open) d.showModal();
     if (!on && d.open) d.close();
   });
+  // The photo on the card grows into the opened one
+  document.querySelectorAll(".cards a").forEach((a) => a.addEventListener("click", (e) => {
+    if (!document.startViewTransition || calm.matches || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const from = a.querySelector(".pic"), d = $(a.hash.slice(1)), to = d.querySelector(".pic");
+    from.style.viewTransitionName = "pic";
+    document.startViewTransition(() => {
+      from.style.viewTransitionName = "";
+      to.style.viewTransitionName = "pic";
+      d.style.animation = "none";
+      history.replaceState(null, "", a.hash);
+      sync();
+    }).finished.finally(() => { to.style.viewTransitionName = ""; });
+  }));
   dialogs.forEach((d) => {
     d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
     d.addEventListener("close", () => {
@@ -17,6 +31,78 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
   });
   addEventListener("hashchange", sync);
   sync();
+}
+
+/* Skip on the page: runs to whatever you're looking at, wanders if you're not */
+{
+  const pet = $("pet"), svg = pet.firstElementChild, card = pet.parentElement, back = $("p-back"), front = $("p-front");
+  const SIZE = 54, EDGE = 10;
+  let x = EDGE, target = EDGE, face = 1, stride = 0, hop = -1, last = 0, raf = 0, wander;
+
+  const draw = (running) => {
+    const swing = running ? (1 - Math.cos(stride)) / 2 : 0.3;
+    back.setAttribute("transform", `rotate(${-78 * swing} 150 245)`);
+    front.setAttribute("transform", `rotate(${72 * swing} 232 238)`);
+    const up = hop < 0 ? (running ? Math.abs(Math.sin(stride)) * 3 : 0) : 4 * hop * (1 - hop) * 30;
+    pet.style.transform = `translateX(${x}px)`;
+    svg.style.transform = `translateY(${-up}px) scaleX(${face})`;
+  };
+  const frame = (now) => {
+    const dt = Math.min(0.04, (now - last) / 1000), gap = target - x;
+    last = now;
+    const running = Math.abs(gap) > 1;
+    if (running) {
+      face = Math.sign(gap);
+      const pace = Math.min(320, 70 + Math.abs(gap) * 2.2);
+      x += face * Math.min(Math.abs(gap), pace * dt);
+      stride += dt * (6 + pace / 28);
+    }
+    if (hop >= 0 && (hop += dt / 0.45) >= 1) hop = -1;
+    draw(running);
+    raf = running || hop >= 0 ? requestAnimationFrame(frame) : 0;
+  };
+  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  const go = (px) => {
+    if (calm.matches) return;
+    target = Math.max(EDGE, Math.min(card.clientWidth - SIZE - EDGE, px));
+    if (Math.abs(target - x) > 1) wake();
+  };
+  const under = (el) => {
+    const r = el.getBoundingClientRect();
+    go(r.left + r.width / 2 - card.getBoundingClientRect().left - SIZE / 2);
+  };
+  const roam = () => {
+    clearTimeout(wander);
+    wander = setTimeout(() => {
+      if (!document.querySelector("dialog[open]")) go(Math.random() * card.clientWidth);
+      roam();
+    }, 3500 + Math.random() * 3000);
+  };
+
+  document.querySelectorAll(".cards a").forEach((a) =>
+    ["pointerenter", "focus"].forEach((t) => a.addEventListener(t, () => { under(a); roam(); })));
+  pet.addEventListener("click", () => { if (hop < 0 && !calm.matches) { hop = 0; wake(); } });
+  new ResizeObserver(() => { go(target); }).observe(card);
+
+  draw(false);
+  setTimeout(() => go(card.clientWidth * 0.72), 500);
+  roam();
+}
+
+/* What I'm probably doing right now, Toronto time */
+{
+  const say = () => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Toronto", weekday: "short", month: "numeric", hour: "numeric", hourCycle: "h23",
+    }).formatToParts().map((p) => [p.type, p.value]));
+    const h = +parts.hour, off = /Sat|Sun/.test(parts.weekday) || /^[78]$/.test(parts.month);
+    $("now").textContent =
+      h < 7 ? "Probably asleep" :
+      !off && h >= 9 && h < 15 ? "Probably in class" :
+      h >= 23 ? "Should be asleep" : "Probably making something";
+  };
+  say();
+  setInterval(say, 60000);
 }
 
 /* Skip jogs along and hops hurdles on his own until you tap */
