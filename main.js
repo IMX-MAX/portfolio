@@ -174,37 +174,51 @@ const ink = (hr) => {
       c.drawImage(c.canvas, 0, shore - (h - shore), w, h - shore, 0, shore - (h - shore), w, h - shore); c.restore();
       c.save(); c.globalCompositeOperation = "lighter"; k.box(0, shore, w, h - shore, 0, 0, 0.4); c.restore();
     },
-    // The subway, train just in
+    // Downsview Park station, train pulling in
     (c, w, h, k) => {
       const u = h / 300, { at, quad } = k.room(0.45);
-      k.box(0, 0, w, h, 0.5);
-      quad("y", 1, -1.2, 2.3, 0.3, 40, 0.1); // platform
-      quad("y", -1.05, -3, 2.3, 0.3, 40, 0.3); // ceiling
-      quad("x", 2.3, -1.05, 1, 0.3, 40, 0.2); // tiled wall
-      for (let y = -0.9; y < 1; y += 0.19) k.line([at(2.3, y, 0.3), at(2.3, y, 40)], 1, 0.4);
-      for (let z = 0.8; z < 14; z += 0.3 + z * 0.03) k.line([at(2.3, -1.05, z), at(2.3, 1, z)], 1, 0.38);
-      quad("x", 2.29, -0.62, -0.36, 0.3, 40, 0.85);
-      for (let z = 0.6; z < 14; z *= 1.22) k.line([at(-1.2, 1, z), at(2.3, 1, z)], 1, 0.28);
-      for (let z = 9; z > 0.5; z -= 0.9) { quad("y", -1.04, 0.1, 0.42, z, z + 0.7, 0.95); quad("y", -1.03, 0.15, 0.37, z + 0.04, z + 0.66, 0); }
-      quad("y", 0.995, -1.12, -0.86, 0.3, 40, 0.75); // the yellow strip
-      for (let z = 0.5; z < 6; z += 0.05 + z * 0.03) for (const x of [-1.06, -0.99, -0.92]) k.dot(...at(x, 0.99, z), 0.013 * h / z, 0.1);
-      // Train: doors and lit windows, over and over into the tunnel
-      quad("x", -1.2, -0.82, 1, 0.3, 40, 0.42); quad("x", -1.2, -0.82, -0.7, 0.3, 40, 0.92); quad("x", -1.2, 0.52, 0.62, 0.3, 40, 0.95);
-      for (let z = 12.3; z > 0; z -= 1.5) {
-        for (const d of [0, 0.29]) { quad("x", -1.19, -0.6, 0.94, z + d, z + d + 0.27, 0.8); quad("x", -1.18, -0.48, 0.22, z + d + 0.05, z + d + 0.22, 0.02); }
-        quad("x", -1.19, -0.52, 0.24, z + 0.68, z + 1.38, 0.88); quad("x", -1.18, -0.47, 0.19, z + 0.71, z + 1.35, 0.03);
-        k.line([at(-1.18, -0.47, z + 1.03), at(-1.18, 0.19, z + 1.03)], Math.max(1, 0.012 * h / Math.max(z, 0.4)), 0.8);
+      const word = (text, x, y, size, tone, max) => {
+        c.fillStyle = mix(tone); c.font = `800 ${Math.round(size * u)}px Figtree, sans-serif`;
+        c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, x, y, max);
+      };
+      k.box(0, 0, w, h, 0.62); // tunnel
+      quad("y", -1.05, -1.5, 2.95, 0.3, 14, 0.14);
+      quad("x", 2.95, -1.05, 1.5, 0.3, 14, 0.4);
+      quad("x", -1.5, -1.05, 1, 0.3, 14, 0.06);
+      for (const x of [-0.75, 0.45]) { quad("y", -1.04, x - 0.07, x + 0.07, 0.3, 14, 0.75); quad("y", -1.03, x - 0.045, x + 0.045, 0.3, 14, 0); }
+      // Track, then the platform over the edge of it
+      quad("y", 1.45, 1.25, 2.95, 0.3, 14, 0.8);
+      for (let z = 0.9; z < 9; z *= 1.13) quad("y", 1.44, 1.4, 2.8, z, z * 1.05, 0.6);
+      for (const x of [1.65, 2.45]) quad("y", 1.4, x, x + 0.06, 0.3, 14, 0.05);
+      quad("x", 1.3, -0.55, 1.2, 3, 14, 0.3); quad("x", 1.29, -0.3, 0.3, 3.2, 14, 0.9);
+      // The front of the train
+      const [x0, y0] = at(1.3, -0.58, 3), [x1, y1] = at(2.7, 1.3, 3), fw = x1 - x0, fh = y1 - y0;
+      const X = (q) => x0 + fw * q, Y = (q) => y0 + fh * q;
+      const plate = (l, t, r, b, round, tone) => { c.fillStyle = mix(tone); c.beginPath(); c.roundRect(X(l), Y(t), fw * (r - l), fh * (b - t), round.map((n) => n * Math.min(fw, 150 * u))); c.fill(); };
+      plate(-0.015, -0.01, 1.015, 1, [0.2, 0.2, 0.05, 0.05], 1);
+      plate(0, 0, 1, 0.985, [0.19, 0.19, 0.04, 0.04], 0.1);
+      plate(0.07, 0.05, 0.93, 0.56, [0.14, 0.14, 0.05, 0.05], 1); // black mask
+      plate(0.12, 0.19, 0.37, 0.51, [0.03, 0.03, 0.03, 0.03], 0.42); plate(0.63, 0.19, 0.88, 0.51, [0.03, 0.03, 0.03, 0.03], 0.42);
+      plate(0.42, 0.19, 0.58, 0.51, [0.03, 0.03, 0.03, 0.03], 0.42);
+      for (const l of [0.12, 0.63]) k.shape([[X(l + 0.03), Y(0.51)], [X(l + 0.13), Y(0.19)], [X(l + 0.19), Y(0.19)], [X(l + 0.09), Y(0.51)]], 0.12); // shine
+      word("1  Finch", X(0.5), Y(0.125), 13, 0, fw * 0.6);
+      k.line([[X(0.395), Y(0.56)], [X(0.395), Y(0.9)]], 1, 0.7); k.line([[X(0.605), Y(0.56)], [X(0.605), Y(0.9)]], 1, 0.7);
+      for (const q of [0.19, 0.81]) { k.dot(X(q), Y(0.69), 10 * u, 0.95); k.dot(X(q), Y(0.69), 6.5 * u, 0); }
+      plate(0.02, 0.8, 0.98, 0.85, [0, 0, 0, 0], 0.85); plate(0.1, 0.9, 0.9, 0.985, [0.02, 0.02, 0, 0], 0.95);
+      quad("y", 1, -1.5, 1.3, 0.3, 14, 0.04);
+      for (let z = 0.75; z < 12; z *= 1.45) k.line([at(-1.5, 1, z), at(1.07, 1, z)], 1, 0.3);
+      quad("y", 0.99, 1.09, 1.27, 0.3, 14, 0.62); // the yellow strip
+      for (let z = 0.6; z < 5; z *= 1.075) for (const x of [1.135, 1.18, 1.225]) k.dot(...at(x, 0.985, z), 0.011 * h / z, 0);
+      k.line([at(1.3, 1, 0.3), at(1.3, 1, 14)], 1.5 * u, 1);
+      k.line([at(-1.5, 1, 0.3), at(-1.5, 1, 14)], 1.5 * u, 0.7); k.line([at(-1.5, -1.05, 0.3), at(-1.5, -1.05, 14)], 1.5 * u, 0.6);
+      // The art: loops swung across wall, floor and ceiling that line up from where you stand
+      for (const [x, y, r, thick, tone] of [[0.1, 0.5, 0.3, 13, 0.72], [0.19, 0.33, 0.2, 8, 0.5], [0.23, 0.74, 0.17, 10, 0.95]]) {
+        c.strokeStyle = mix(tone); c.lineWidth = thick * u; c.beginPath(); c.arc(w * x, h * y, h * r, 0, 7); c.stroke();
       }
-      for (let z = 9.3; z > 0.9; z -= 1.4) { // columns
-        const n = z - 0.13, [x0] = at(1.25, 0, n), [x1] = at(1.5, 0, n), [, y0] = at(0, -1.05, n), [, y1] = at(0, 1, n);
-        quad("x", 1.25, -1.05, 1, n, z + 0.13, 0.9); k.box(x0, y0, x1 - x0, y1 - y0, 0.6);
-        k.box(x0, y0 + (y1 - y0) * 0.2, x1 - x0, (y1 - y0) * 0.1, 0.95);
-      }
-      const bw = Math.min(112 * u, w * 0.72), x = w < 220 ? w * 0.5 : w * 0.8, y = h * (w < 220 ? 0.05 : 0.1);
-      k.box(x - bw * 0.35, 0, 1.5 * u, y, 0.95); k.box(x + bw * 0.35, 0, 1.5 * u, y, 0.95);
-      k.box(x - bw / 2, y, bw, 22 * u, 1);
-      c.fillStyle = mix(0); c.font = `800 ${Math.round(18 * u)}px Figtree, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
-      c.fillText("Bessarion", x, y + 11.5 * u, bw * 0.9);
+      const phone = w < 220, bw = phone ? w * 0.8 : 168 * u, x = w * (phone ? 0.5 : 0.78), y = h * (phone ? 0.02 : 0.07), size = phone ? 14 : 18;
+      k.box(x - bw * 0.38, 0, 1.5 * u, y, 0.95); k.box(x + bw * 0.38, 0, 1.5 * u, y, 0.95);
+      k.box(x - bw / 2, y, bw, size * 1.4 * u, 1);
+      word("Downsview Park", x, y + size * 0.73 * u, size, 0, bw * 0.92);
     },
     // The library: books down one side, the park out the other
     (c, w, h, k) => {
