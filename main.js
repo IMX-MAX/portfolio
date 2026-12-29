@@ -41,7 +41,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 /* Same squircle everywhere: draw it where corner-shape isn't supported yet */
 if (!CSS.supports("corner-shape", "squircle")) {
   const shape = (el) => {
-    const w = el.offsetWidth, h = el.offsetHeight, r = Math.min(el.matches(".chip") ? 22 : el.matches(".pic") ? 34 : 44, h / 2);
+    const w = el.offsetWidth, h = el.offsetHeight, r = Math.min(parseFloat(getComputedStyle(el).getPropertyValue("--r")), h / 2);
     if (!w) return;
     const pts = [];
     for (const [cx, cy, a] of [[w - r, h - r, 0], [r, h - r, 1], [r, r, 2], [w - r, r, 3]])
@@ -52,7 +52,7 @@ if (!CSS.supports("corner-shape", "squircle")) {
     el.style.clipPath = `path("M${pts.join("L")}Z")`;
   };
   const watch = new ResizeObserver((all) => all.forEach((e) => shape(e.target)));
-  document.querySelectorAll(".cards a, .cards .pic, .card, .chip").forEach((el) => watch.observe(el));
+  document.querySelectorAll(".cards a, .pic, .card, .chip, .close").forEach((el) => watch.observe(el));
 }
 
 const toronto = () => {
@@ -62,18 +62,44 @@ const toronto = () => {
   return { hour: +p.hour + p.minute / 60, off: /Sat|Sun/.test(p.weekday) || /^[78]$/.test(p.month) };
 };
 
-/* What I'm probably doing right now */
+/* Ink for the hour: blue day, warm evening, indigo night. The clock and the skyline share it */
+const INKS = [[0, 120, 126, 196], [5.5, 120, 126, 196], [7.5, 240, 150, 120], [10, 130, 172, 222], [15, 130, 172, 222], [17.5, 242, 138, 104], [20, 136, 124, 200], [24, 120, 126, 196]];
+const ink = (hr) => {
+  const i = INKS.findIndex((k) => k[0] > hr), a = INKS[i - 1], b = INKS[i], t = (hr - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3].map((n) => a[n] + (b[n] - a[n]) * t);
+};
+
+/* Toronto time, in the same dots as the skyline, and what I'm probably doing */
 {
+  const DIGITS = ["01110100011000110001100011000101110", "00100011000010000100001000010001110", "01110100010000100010001000100011111", "11111000100010000010000011000101110", "00010001100101010010111110001000010", "11111100001111000001000011000101110", "00110010001000011110100011000101110", "11111000010001000100010000100001000", "01110100011000101110100011000101110", "01110100011000101111000010001001100"];
+  const box = $("now"), canvas = box.querySelector("canvas"), ctx = canvas.getContext("2d");
   const say = () => {
-    const { hour: h, off } = toronto();
-    const clock = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" }).format();
-    $("now").firstElementChild.textContent = `${clock} in Toronto. ` + (
+    const { hour: h, off } = toronto(), sky = ink(h), mid = (sky[0] + sky[1] + sky[2]) / 3;
+    const tone = sky.map((n) => Math.round((mid + (n - mid) * 1.35) * 0.68)); // deeper than the sky, so it reads
+    const hh = Math.floor(h), text = `${hh % 12 || 12}:${String(Math.round((h - hh) * 60)).padStart(2, "0")}`;
+    box.style.color = `rgb(${tone})`;
+    box.querySelector("time").textContent = `${text} ${hh < 12 ? "a.m." : "p.m."} in Toronto. `;
+    box.querySelector("span").textContent =
       h < 7 ? "Probably asleep" :
       !off && h >= 9 && h < 15 ? "Probably in class" :
-      h >= 23 ? "Should be asleep" : "Probably making something");
+      h >= 23 ? "Should be asleep" : "Probably making something";
+    canvas.width = [...text].reduce((n, c) => n + (c === ":" ? 2 : 6), -1);
+    canvas.height = 7;
+    ctx.fillStyle = box.style.color;
+    let x = 0;
+    for (const c of text) {
+      if (c === ":") {
+        // Ticks once a second
+        if (calm.matches || new Date().getSeconds() % 2 === 0) { ctx.fillRect(x, 2, 1, 1); ctx.fillRect(x, 4, 1, 1); }
+        x += 2;
+      } else {
+        [...DIGITS[c]].forEach((on, i) => { if (+on) ctx.fillRect(x + (i % 5), Math.floor(i / 5), 1, 1); });
+        x += 6;
+      }
+    }
   };
   say();
-  setInterval(say, 10000);
+  setInterval(say, 1000);
 }
 
 /* The skyline: every dot is on or off, like the Pace drawing */
@@ -116,13 +142,6 @@ const toronto = () => {
       const top = h - h * 0.17 * Math.sqrt(1 - (x / 18) ** 2);
       rect(tower - 24 + x, tower - 23 + x, top, 0.78);
     }
-  };
-
-  // Ink for the hour: blue day, warm evening, indigo night
-  const INKS = [[0, 120, 126, 196], [5.5, 120, 126, 196], [7.5, 240, 150, 120], [10, 130, 172, 222], [15, 130, 172, 222], [17.5, 242, 138, 104], [20, 136, 124, 200], [24, 120, 126, 196]];
-  const ink = (hr) => {
-    const i = INKS.findIndex((k) => k[0] > hr), a = INKS[i - 1], b = INKS[i], t = (hr - a[0]) / (b[0] - a[0]);
-    return [1, 2, 3].map((n) => a[n] + (b[n] - a[n]) * t);
   };
 
   const draw = () => {

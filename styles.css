@@ -17,25 +17,30 @@ i,b,strong,small{font:inherit}
 .ready #city{transition:transform .9s cubic-bezier(.22,1,.3,1)}
 
 /* Squircles. Browsers without corner-shape get the same curve from main.js */
-.cards a,.cards .pic,.card,.chip,.close,.peek{corner-shape:squircle}
+.cards a,.pic,.card,.chip,.close{corner-shape:squircle;border-radius:var(--r)}
 .lift{filter:drop-shadow(0 0 .6px rgb(40 40 60/.32)) drop-shadow(0 1px 1px rgb(40 40 60/.05)) drop-shadow(0 10px 18px rgb(40 40 60/.08))}
-.card{background:#fff;border-radius:44px}
+.card{--r:44px;background:#fff}
 
 /* Page */
 main{width:min(620px,100%);padding:20px;display:grid;gap:20px}
 .ready main,.ready #corner{transition:transform var(--slide)}
+header{display:grid;grid-template-columns:1fr auto;align-items:end}
 header p{color:var(--soft);font-size:16px}
+#now{grid-area:1/2/3/3;display:grid;justify-items:end;gap:10px;font-size:14px;font-weight:550;line-height:24px}
+#now canvas{height:42px;image-rendering:pixelated}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 /* Loose on the table, straight when you reach for one */
-.cards a{display:grid;gap:10px;padding:9px 9px 13px;background:#fff;border-radius:44px;text-decoration:none;transition:transform var(--spring)}
+.cards a{display:grid;gap:10px;--r:44px;padding:9px 9px 13px;background:#fff;text-decoration:none;transition:transform var(--spring)}
 .cards li:nth-child(1) a{transform:rotate(-1.6deg)}
 .cards li:nth-child(2) a{transform:rotate(1.2deg) translateY(4px)}
 .cards li a:is(:hover,:focus-visible,.on){transform:translateY(-6px)}
 .cards li a:active{transform:scale(.97)}
 .cards .cap{display:flex;align-items:center;gap:7px;padding-inline:9px;font-weight:600;white-space:nowrap}
 .cap small{margin-left:auto;font-size:13px;font-weight:400;color:var(--soft)}
-.pic{display:block;position:relative;overflow:hidden;border-radius:34px;aspect-ratio:16/9}
+/* 26 inside 44 keeps the white edge the same width all the way round the corner */
+.pic{--r:26px;display:block;position:relative;overflow:hidden;aspect-ratio:16/9}
 .pic>img{width:100%;height:100%;object-fit:cover}
 .cards .pic>img{transition:transform var(--spring)}
 .cards a:hover .pic>img{transform:scale(1.06)}
@@ -53,11 +58,10 @@ header p{color:var(--soft);font-size:16px}
 /* Corner */
 #corner{position:fixed;left:24px;bottom:24px;display:flex;align-items:center;gap:8px;font-size:14px}
 #corner ul{display:flex;gap:8px}
-.chip{display:grid;place-items:center;height:42px;min-width:42px;background:#fff;border-radius:22px;transition:transform var(--spring)}
+.chip{display:grid;place-items:center;height:42px;min-width:42px;background:#fff;--r:22px;transition:transform var(--spring)}
 .chip svg{width:18px;height:18px;fill:currentColor}
 #corner li{position:relative}
 #corner li .chip:hover{transform:translateY(-3px)}
-#now .chip{padding:0 16px;color:var(--soft);white-space:nowrap}
 .tip{opacity:0;transition:opacity .15s;position:absolute;left:0;bottom:calc(100% + 9px);background:var(--ink);color:#fff;font-size:13px;padding:4px 10px;border-radius:8px;white-space:nowrap;pointer-events:none}
 :is(.chip:hover,.chip:focus-visible,.said)+.tip{opacity:1}
 
@@ -73,13 +77,25 @@ header p{color:var(--soft);font-size:16px}
 .text h2{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.2;color:var(--ink)}
 .text p{text-wrap:pretty}
 .text a{color:var(--ink);font-weight:600;text-underline-offset:.2em}
-.close{position:absolute;right:22px;top:22px;padding:7px 14px;border-radius:20px;background:#fff;font-size:13px;font-weight:550;text-decoration:none}
+.close{position:absolute;right:22px;top:22px;padding:7px 14px;--r:20px;background:#fff;font-size:13px;font-weight:550;text-decoration:none}
 .panel .peek{flex:none;height:230px;background:#f2f2ee}
 .menu li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);color:var(--ink);font-weight:550}
 .menu li:last-child{border-bottom:1px solid var(--line)}
 .menu span{font-weight:400;color:var(--soft)}
 
 @media(min-width:1140px){.open #city{transform:translateX(-90px)}.open main{transform:translateX(calc(var(--panel)/-2 - 10px))}}
+
+/* Room to breathe on a proper screen */
+@media(min-width:1280px) and (min-height:760px){main{width:720px;gap:24px}h1{font-size:34px}header p{font-size:17px}.cards{gap:22px}.exp{font-size:15px;padding:24px 28px 26px}#now canvas{height:49px}}
+
+/* Arrive one after another */
+@media(prefers-reduced-motion:no-preference){
+  header,.cards li,main>section,#corner li{animation:rise .7s cubic-bezier(.22,1,.3,1) backwards}
+  .cards li:nth-child(1){animation-delay:.07s}.cards li:nth-child(2){animation-delay:.14s}main>section{animation-delay:.21s}
+  #corner li{animation-delay:calc(.28s + var(--i)*.05s)}
+  #corner li:nth-child(1){--i:0}#corner li:nth-child(2){--i:1}#corner li:nth-child(3){--i:2}#corner li:nth-child(4){--i:3}
+}
+@keyframes rise{from{opacity:0;translate:0 14px}}
 
 /* Not enough room for both: the page slides right off and the panel takes over */
 @media(max-width:1139px){
@@ -91,13 +107,15 @@ header p{color:var(--soft);font-size:16px}
 @media(max-width:560px){
   main{gap:16px;padding-block:16px}
   h1{font-size:27px}
+  #now{display:contents}#now canvas{grid-area:1/2;height:28px;align-self:center}
+  header p,#now span{grid-column:1/3}
   .cards{gap:12px}
-  .cards a{padding:6px 6px 11px;border-radius:34px}
-  .cards .pic{border-radius:28px;aspect-ratio:4/3}
+  .cards a{--r:34px;padding:6px 6px 11px}
+  .cards .pic{--r:22px;aspect-ratio:4/3}
   .cap small{display:none}
   .exp{grid-template-columns:1fr;gap:10px;padding:16px 18px}
   .exp h2{margin-bottom:2px}.exp dl div{padding:2px 0}
 }
 @media(max-height:620px) and (min-width:561px){main{gap:14px;padding-block:12px}.cards .pic{aspect-ratio:2/1}.exp{padding-block:14px}}
 @media(prefers-reduced-motion:reduce){*,.ready *{transition:none!important}}
-@supports not (corner-shape:squircle){.cards a,.card{border-radius:20px}.cards .pic,.peek{border-radius:14px}.chip,.close{border-radius:11px}}
+@supports not (corner-shape:squircle){.cards a,.pic,.card,.chip,.close{border-radius:calc(var(--r)*.4)}}
