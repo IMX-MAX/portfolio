@@ -13,8 +13,9 @@ i,b,strong,small{font:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
 
 /* Places, in dots, at whatever time it is in Toronto */
-#city{position:fixed;left:0;top:0;z-index:-1;image-rendering:pixelated;pointer-events:none}
-.ready #city{transition:transform .9s cubic-bezier(.22,1,.3,1)}
+#city{position:fixed;left:0;top:0;z-index:-1;image-rendering:pixelated;pointer-events:none;opacity:0}
+#city.on{opacity:1}
+.ready #city{transition:transform .9s cubic-bezier(.22,1,.3,1),opacity 1.2s}
 
 /* Squircles. Browsers without corner-shape get the same curve from main.js */
 .cards a,.pic,.card,.chip,.close{corner-shape:squircle;border-radius:var(--r)}
