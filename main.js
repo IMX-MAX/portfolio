@@ -177,18 +177,20 @@ const ink = (hr) => {
     // Downsview Park station with a Toronto Rocket in, both drawn from photos
     (c, w, h, k) => {
       const u = h / 300, { at, quad } = k.room(0.45), phone = w < 220, f = h * 0.9;
-      const fw = phone ? w * 0.62 : Math.min(w * 0.238, h * 0.62), x0 = w * (phone ? 0.5 : 0.7);
-      const Z = 1.4 * f / fw, E = (x0 - w / 2) * Z / f / Math.min(1, w / h / 1.35) || 0.5, W = E + 1.5; // depth of the nose, platform edge, far walls
-      const edge = E - 0.03;
+      // Where the train stands: the tip of its nose is Z away and its near side is E to the right,
+      // solved so the cab side starts just past the cards and the far corner lands inside the screen
+      const near = w * (phone ? 0.12 : 0.2) / f, far = w * (phone ? 0.6 : 0.437) / f;
+      const Z = (1.36 - 0.15 * far + 1.1 * near) / (far - near), side = near * (Z + 1.1);
+      const E = side / Math.min(1, w / h / 1.35), W = E + 1.5, edge = E - 0.03; // the room is squeezed on narrow screens
       k.box(0, 0, w, h, 0.7);
       quad("y", -1.05, -W, W, 0.3, 16, 0.4);
       for (const m of [-1, 1]) {
-        quad("x", m * W, -1.05, 1.5, 0.3, 16, 0.17); // concrete, with its seams and form ties
+        quad("x", m * W, -1.05, 1.5, 0.3, 16, m < 0 ? 0.17 : 0.55); // concrete, with its seams and form ties
         for (let z = 1; z < 14; z *= 1.32) {
-          k.line([at(m * W, -1.05, z), at(m * W, 1.2, z)], 1, 0.42);
-          for (const y of [-0.75, 0.62]) for (const q of [1.08, 1.22]) k.dot(...at(m * W, y, z * q), 0.012 * h / z + 0.4, 0.6);
+          k.line([at(m * W, -1.05, z), at(m * W, 1.2, z)], 1, m < 0 ? 0.42 : 0.75);
+          for (const y of [-0.75, 0.62]) for (const q of [1.08, 1.22]) k.dot(...at(m * W, y, z * q), 0.012 * h / z + 0.4, m < 0 ? 0.6 : 0.85);
         }
-        quad("x", m * W, -0.47, -0.43, 0.3, 16, 0.62);
+        quad("x", m * W, -0.47, -0.43, 0.3, 16, m < 0 ? 0.62 : 0.9);
         quad("y", 1.45, m * E, m * W, 0.3, 16, 0.86);
         for (const x of [E + 0.3, E + 1.05]) quad("y", 1.4, m * x, m * (x + 0.06), 0.3, 16, 0.1);
       }
@@ -211,49 +213,103 @@ const ink = (hr) => {
         }
       }
 
-      // Side of the train, running back into the tunnel
-      quad("x", E, -0.2, 1.1, Z, 16, 0.24);
-      for (let z = Z + 0.5; z < 14; z += 1.5) { quad("x", E - 0.005, 0.02, 0.98, z, z + 0.5, 0.5); quad("x", E - 0.01, 0.14, 0.5, z + 0.06, z + 0.44, 0.95); quad("x", E - 0.01, 0.14, 0.5, z + 0.75, z + 1.25, 0.95); }
+      // The Toronto Rocket as a solid. Front coordinates are 100 across and 0 (roof) to 106 (skirt), platform at 90.
+      // rake() leans the windshield back towards the roof, wrap() bends the corners round into the sides.
+      const U = 0.014, spot = (X, y, z) => [w / 2 + X * f / z, h * 0.45 + (1 + (y - 90) * U) * f / z];
+      const round = (q, e) => Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(q)), e)), 1 / e);
+      const half = (y) => y >= 34 ? 50 : 50 * round((34 - y) / 34, 2.4);
+      const rake = (y) => { const q = (80 - y) / 80; return q < 0 ? 0.5 * q * q : 0.65 * (0.5 * q ** 1.1 + 0.5 * q ** 6); };
+      const wrap = (q) => 0.28 * (1 - round(q, 2.5));
+      const skin = (q, y) => spot(side + 0.7 + q * half(y) * U, y, Z + rake(y) + wrap(q));
+      const limits = [];
+      const limit = (y) => limits[Math.round(y)] ??= (() => { // the far corner turns out of sight here
+        let best = 0, x = -1e9;
+        for (let q = 0; q <= 1; q += 0.01) { const [v] = skin(q, y); if (v > x) { x = v; best = q; } }
+        return best;
+      })();
+      const on = (x, y) => { y = Math.max(0.5, y); const q = Math.max(-1, x / half(y)); return skin(Math.min(q, limit(y)), y); };
+      const flank = (d, y) => spot(side - 0.002, y, Z + d);
+      const nose = (d) => { // points and quadratic curves, laid over the curved surface
+        const out = [];
+        let last = d[d.length - 1].slice(-2);
+        for (const v of d) {
+          const [cx, cy, x, y] = v.length === 4 ? v : [(last[0] + v[0]) / 2, (last[1] + v[1]) / 2, ...v];
+          for (let i = 1; i <= 14; i++) { const q = i / 14, r = 1 - q; out.push(on(r * r * last[0] + 2 * r * q * cx + q * q * x, r * r * last[1] + 2 * r * q * cy + q * q * y)); }
+          last = [x, y];
+        }
+        return out;
+      };
+      const both = (d, tone) => { k.shape(nose(d), tone); k.shape(nose(d.map((v) => v.map((n, i) => i % 2 ? n : -n))), tone); };
+      const seam = (pts, width, tone) => {
+        const out = [];
+        for (let i = 1; i < pts.length; i++) for (let q = 0; q <= 1; q += 0.1) out.push(on(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * q, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * q));
+        k.line(out, Math.max(1, width * U * f / Z), tone);
+      };
+      const lamp = (x, y, r, tone) => k.shape([...Array(24)].map((_, i) => on(x + r * Math.cos(i * 0.262), y + r * Math.sin(i * 0.262))), tone);
+      const panel = (d0, d1, y0, y1, tone) => k.shape([flank(d0, y0), flank(d1, y0), flank(d1, y1), flank(d0, y1)], tone);
 
-      // The nose. 100 units across, centred on 0; the platform sits at 90
-      const g = fw / 100, [, level] = at(0, 1, Z), cx = x0 + fw / 2, X = (x) => cx + x * g, Y = (y) => level + (y - 90) * g;
-      const path = (d) => { // M/L points and Q curves, mirrored if asked
-        const draw = (m) => { c.beginPath(); for (const q of d) q.length === 2 ? c.lineTo(X(m * q[0]), Y(q[1])) : c.quadraticCurveTo(X(m * q[0]), Y(q[1]), X(m * q[2]), Y(q[3])); c.closePath(); };
-        return {
-          fill: (tone, both) => { c.fillStyle = mix(tone); draw(1); c.fill(); if (both) { draw(-1); c.fill(); } },
-          line: (width, tone, both) => { c.strokeStyle = mix(tone); c.lineWidth = Math.max(1, width * g); draw(1); c.stroke(); if (both) { draw(-1); c.stroke(); } },
-        };
-      };
-      const stroke = (pts, width, tone) => { for (const m of [-1, 1]) k.line(pts.map(([x, y]) => [X(m * x), Y(y)]), Math.max(1, width * g), tone); };
-      k.box(X(-34), Y(98), 68 * g, 16 * g, 1); k.box(X(-7), Y(106), 14 * g, 7 * g, 0.5); // coupler
-      const shell = path([[-50, 34], [-48, 12, -30, 4], [0, -3, 30, 4], [48, 12, 50, 34], [52, 66, 50, 97], [49, 104], [16, 106], [-16, 106], [-49, 104], [-50, 97], [-52, 66, -50, 34]]);
-      shell.fill(0.1); shell.line(2.6, 1);
-      // Black glass face, with its curved lower edge
-      path([[-45, 32], [-43, 14, -28, 7], [0, 0, 28, 7], [43, 14, 45, 32], [45, 52, 38, 60], [27, 70, 0, 71], [-27, 70, -38, 60], [-45, 52, -45, 32]]).fill(1);
-      const side = path([[18.5, 27], [40, 27], [41, 47, 35, 55], [29, 62, 18.5, 64]]);
-      side.fill(0.5, true);
-      path([[33, 27], [39, 27], [40, 42, 36, 51], [24, 63.5], [21, 63.5]]).fill(0.1);
-      path([[-24, 27], [-19, 27], [-31, 58], [-34.5, 54]]).fill(0.1);
-      path([[-9.5, 29], [9.5, 29], [9.5, 62], [-9.5, 62]]).fill(0.5); path([[2, 29], [7, 29], [-3, 62], [-8, 62]]).fill(0.1);
-      // Sign, and the two marker lights
-      const small = (text, x, y, size, tone, max) => {
-        c.fillStyle = mix(tone); c.font = `800 ${size * g}px Figtree, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, X(x), Y(y), max * g);
-      };
-      small("1 Finch", 0, 15.5, 12.5, 0, 40);
-      path([[25, 13], [32, 13], [40, 21], [27, 21]]).fill(0.5, true);
-      for (const m of [-1, 1]) k.dot(X(m * 30.5), Y(17), 2.7 * g, 0);
-      // Door posts down the whole front, then the wipers
-      stroke([[14.5, 23], [15.5, 71]], 1.4, 0.35); stroke([[15.5, 71], [16, 103]], 2, 0.9);
-      stroke([[20, 46], [21, 54], [33, 74]], 1.6, 0.8);
-      // Lower band: smile-shaped, with headlight and signal each side
-      path([[17, 90], [38, 87, 50.5, 77], [50.5, 95], [34, 99, 17, 99]]).fill(0.96, true);
-      path([[-15, 90], [0, 91.5, 15, 90], [15, 100], [-15, 100]]).fill(0.96);
-      for (const m of [-1, 1]) { k.dot(X(m * 41), Y(89.5), 4.6 * g, 0); k.dot(X(m * 41), Y(89.5), 2.4 * g, 0.6); k.dot(X(m * 31), Y(93), 3 * g, 0.05); }
-      for (let x = -13; x < 13; x += 4) k.line([[X(x), Y(99)], [X(x + 2.5), Y(96)]], 1.6 * g, 0);
+      // Shadow and coupler underneath
+      k.shape([spot(side + 0.1, 96, Z + 0.3), spot(side + 1.3, 96, Z + 0.3), spot(side + 1.3, 118, Z + 0.3), spot(side + 0.1, 118, Z + 0.3)], 1);
+      k.shape([[-8, 105], [8, 105], [8, 113], [-8, 113]].map(([x, y]) => spot(side + 0.7 + x * U, y, Z - 0.05)), 0.45);
+
+      // Body running back into the tunnel, darker as the shoulder turns up to the roof
+      for (let y = 2; y < 104; y += 2) {
+        const at0 = Z + rake(y) + wrap(1) - 0.01, X = (v) => side + 0.7 - half(v) * U;
+        k.shape([spot(X(y), y, at0), spot(X(y), y, 16), spot(X(y + 2.6), y + 2.6, 16), spot(X(y + 2.6), y + 2.6, at0)], y < 24 ? 0.5 - y * 0.015 : 0.13);
+        if (y === 2 || y === 24) k.line([spot(X(y), y, at0), spot(X(y), y, 16)], 1, y === 2 ? 1 : 0.6);
+      }
+      panel(0.34, 16, 88, 90, 0.7);
+      panel(0.62, 0.92, 24, 88, 0.6); panel(0.645, 0.895, 25, 87, 0.1); panel(0.68, 0.86, 29, 56, 0.95); // cab door
+      k.line([flank(0.55, 40), flank(0.55, 82)], Math.max(1, 1.2 * U * f / Z), 0.75); // grab rail
+      for (let d = 1.15; d < 12; d += 2.1) {
+        panel(d, d + 0.72, 22, 90, 0.75); panel(d + 0.05, d + 0.345, 23, 89, 0.1); panel(d + 0.375, d + 0.67, 23, 89, 0.1);
+        panel(d + 0.1, d + 0.3, 27, 57, 0.95); panel(d + 0.42, d + 0.62, 27, 57, 0.95); panel(d + 1.02, d + 1.76, 27, 58, 0.95);
+      }
+
+      // Silver nose, shaded by which way each patch of it faces
+      for (let y = 0.5; y < 105; y += 2.5) {
+        const m = limit(y);
+        for (let i = 0; i < 40; i++) {
+          const q = -1 + (1 + m) * i / 40, r = -1 + (1 + m) * (i + 1) / 40, turn = (wrap(r) - wrap(q)) / (r - q);
+          const tone = 0.03 + (turn < 0 ? 0.12 * Math.min(1, -turn / 0.7) : 0.5 * Math.min(1, turn / 0.5)) + (y > 97 ? 0.1 : 0);
+          k.shape([skin(q, y), skin(r + 0.012, y), skin(r + 0.012, y + 2.9), skin(q, y + 2.9)], tone);
+        }
+      }
+      // Black glass, up over the brow and down to its curved lower edge
+      k.shape(nose([[-47, 31], [-46, 18, -40, 10], [-28, 1, 0, 0.5], [28, 1, 40, 10], [46, 18, 47, 31], [47, 50, 39, 60], [28, 70, 0, 71], [-28, 70, -39, 60], [-47, 50, -47, 31]]), 1);
+      both([[18.5, 26], [42, 26], [43, 46, 36, 55], [30, 61.5, 18.5, 63]], 0.5);
+      k.shape(nose([[-40, 26], [-32, 26], [-22, 62.5], [-27, 61], [-33, 57]]), 0.12);
+      k.shape(nose([[23, 26], [28, 26], [32, 58], [28, 60.5]]), 0.12);
+      k.shape(nose([[-9.5, 28], [9.5, 28], [9.5, 63], [-9.5, 63]]), 0.5); k.shape(nose([[-6, 28], [-1, 28], [5, 63], [0, 63]]), 0.12);
+      both([[24, 8.5], [32, 10.5], [39, 19], [25, 18.5]], 0.45);
+      for (const x of [-29.5, 29.5]) lamp(x, 14.5, 3, 0);
+      seam([[-46.5, 22], [0, 22], [46.5, 22]], 0.8, 0.45); // brow line
+      for (const m of [-1, 1]) {
+        seam([[m * 14.5, 23], [m * 14.5, 71]], 1.3, 0.3); seam([[m * 14.5, 71], [m * 15.5, 104]], 1.8, 0.85); // door posts
+        seam([[m * 21, 44], [m * 22, 53], [m * 33, 74]], 1.5, 0.8); // wipers
+      }
+      // Destination sign, each column of dots riding the curve of the glass
+      const LED = ["010000111010100100110101", "110000100010110101001101", "010000110010101101000111", "010000100010100101001101", "111000100010100100110101"];
+      const dots = Math.max(1, Math.round(U * f / Z * 1.05)), [sx, sy] = on(0, 12);
+      for (let i = 0; i < 24; i++) {
+        const lift = on((i - 12) * 1.1, 12)[1] - sy;
+        LED.forEach((row, y) => { if (+row[i]) k.box(sx + (i - 12) * dots, sy + lift + (y - 1) * dots, dots, dots, 0); });
+      }
+      // Lower band with a headlight and a signal on each side
+      both([[16.5, 90], [36, 88, 49.9, 77], [49.9, 94], [36, 98, 16.5, 99]], 1);
+      k.shape(nose([[-15, 90], [0, 91.5, 15, 90], [15, 100], [-15, 100]]), 1);
+      for (const m of [-1, 1]) { lamp(m * 39.5, 89, 4.8, 0); lamp(m * 39.5, 89, 2.4, 0.6); lamp(m * 28.5, 93, 3.1, 0.05); }
+      for (let x = -13; x < 13; x += 4) seam([[x, 99], [x + 2.5, 96]], 1.5, 0);
       // TTC crest
-      path([[-17, 78], [-6, 77], [-6, 82], [-14, 83]]).fill(1); path([[17, 78], [6, 77], [6, 82], [14, 83]]).fill(1);
-      path([[-8.5, 72.5], [8.5, 72.5], [5.5, 84], [0, 90, -5.5, 84]]).fill(0); path([[-7, 73.5], [7, 73.5], [4.5, 83.5], [0, 88, -4.5, 83.5]]).fill(1);
-      k.box(X(-3.5), Y(76), 7 * g, 1.6 * g, 0); k.box(X(-0.8), Y(76), 1.6 * g, 8 * g, 0);
+      both([[17, 78], [6, 77], [6, 82], [14, 83]], 1);
+      k.shape(nose([[-8.5, 72.5], [8.5, 72.5], [5.5, 84], [0, 90, -5.5, 84]]), 0); k.shape(nose([[-7, 73.5], [7, 73.5], [4.5, 83.5], [0, 88, -4.5, 83.5]]), 1);
+      k.shape(nose([[-3.5, 76], [3.5, 76], [3.5, 77.8], [-3.5, 77.8]]), 0); k.shape(nose([[-0.9, 76], [0.9, 76], [0.9, 84], [-0.9, 84]]), 0);
+      // Bright corner post sweeping up and back, then the outline
+      seam([[-49.3, 97], [-49.3, 34], [-47, 20]], 1.8, 0);
+      const rim = [];
+      for (let y = 104; y >= 0.5; y -= 1.5) rim.push(skin(limit(y), y));
+      for (let q = limit(0.5); q > -1; q -= 0.05) rim.push(skin(q, 0.5));
+      k.line(rim, Math.max(1, 1.6 * U * f / Z), 1);
 
       // Platform: banded terrazzo and the yellow edge
       quad("y", 1, -edge, edge, 0.3, 16, 0.03);
