@@ -12,6 +12,8 @@
 <script src="main.js" defer></script>
 </head>
 <body>
+<canvas id="city" aria-hidden="true"></canvas>
+
 <main>
   <header>
     <h1>Hey, I’m Nathan Liu</h1>
@@ -22,9 +24,9 @@
     <li><a href="#pace"><span class="pic art"></span>Pace</a></li>
     <li><a href="#lunch"><span class="pic"><img src="assets/lunch.webp" width="1800" height="1013" alt=""></span>School lunch</a></li>
   </ul>
-  <p class="aside"><span>BoxStudio</span> We make games.</p>
 
-  <section class="card" aria-label="Experience">
+  <section class="lift" aria-label="Experience">
+    <div class="card">
     <dl>
       <div><dt>Pace</dt><dd>CEO</dd><dd>Now</dd></div>
       <div><dt>A.Y. Jackson S.S.</dt><dd>Student</dd><dd>Now</dd></div>
@@ -32,14 +34,17 @@
       <div><dt>BoxStudio</dt><dd>Co-founder</dd><dd>Now</dd></div>
     </dl>
     <p>National Lifeguard, Standard First Aid, Emergency First Aid, CPR</p>
+    </div>
   </section>
 
-  <footer>
+  <footer class="lift">
+    <div class="card bar">
     <button id="copy" type="button" data-mail="nathan.liu4@student.tdsb.on.ca">Copy email</button>
     <a href="https://www.figma.com/@nafen" target="_blank" rel="noopener">Figma</a>
     <a href="https://www.instagram.com/nafenisreallycool/" target="_blank" rel="noopener">Instagram</a>
     <a href="https://www.duolingo.com/profile/nafennnnn" target="_blank" rel="noopener">Duolingo</a>
     <span id="now"></span>
+    </div>
   </footer>
 </main>
 
