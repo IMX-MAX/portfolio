@@ -1,42 +1,47 @@
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-/* Cards open in place; the address remembers which one */
+/* Opening a card slides the page left and brings its panel in from the right */
 {
-  const dialogs = [...document.querySelectorAll("dialog")];
-  const sync = () => dialogs.forEach((d) => {
-    const on = location.hash === "#" + d.id;
-    if (on && !d.open) d.showModal();
-    if (!on && d.open) d.close();
-  });
-  // The photo on the card grows into the opened one
-  document.querySelectorAll(".cards a").forEach((a) => a.addEventListener("click", (e) => {
-    if (!document.startViewTransition || calm.matches || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
-    const from = a.querySelector(".pic"), d = $(a.hash.slice(1)), to = d.querySelector(".pic");
-    from.style.viewTransitionName = "pic";
-    document.startViewTransition(() => {
-      from.style.viewTransitionName = "";
-      to.style.viewTransitionName = "pic";
-      d.style.animation = "none";
-      history.replaceState(null, "", a.hash);
-      sync();
-    }).finished.finally(() => { to.style.viewTransitionName = ""; });
+  const page = $("page"), corner = $("corner"), panels = [...document.querySelectorAll(".panel")];
+  const cards = [...document.querySelectorAll(".cards a")];
+  const narrow = matchMedia("(max-width: 1139px)");
+  let from = null;
+  const sync = () => {
+    const open = panels.find((p) => "#" + p.id.slice(6) === location.hash);
+    document.body.classList.toggle("open", !!open);
+    panels.forEach((p) => { p.classList.toggle("in", p === open); p.inert = p !== open; });
+    cards.forEach((a) => a.classList.toggle("on", !!open && a.hash === location.hash));
+    page.inert = corner.inert = !!open && narrow.matches; // off screen there
+    if (open) {
+      from = cards.find((a) => a.hash === location.hash);
+      open.firstElementChild.scrollTop = 0;
+      open.focus({ preventScroll: true });
+    } else if (from) { from.focus({ preventScroll: true }); from = null; }
+  };
+  const close = () => {
+    if (!location.hash) return;
+    history.pushState(null, "", location.pathname + location.search);
+    sync();
+  };
+  document.querySelectorAll(".close").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); close(); }));
+  cards.forEach((a) => a.addEventListener("click", (e) => {
+    if (a.hash === location.hash) { e.preventDefault(); close(); }
   }));
-  dialogs.forEach((d) => {
-    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
-    d.addEventListener("close", () => {
-      if (location.hash === "#" + d.id) history.replaceState(null, "", location.pathname + location.search);
-    });
-  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("a,button,.panel,.card")) close(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   addEventListener("hashchange", sync);
+  addEventListener("popstate", sync);
+  narrow.addEventListener("change", sync);
   sync();
+  // Let the first paint settle before anything is allowed to slide
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("ready")));
 }
 
 /* Same squircle everywhere: draw it where corner-shape isn't supported yet */
 if (!CSS.supports("corner-shape", "squircle")) {
   const shape = (el) => {
-    const w = el.offsetWidth, h = el.offsetHeight, r = Math.min(el.matches(".pic") ? 34 : 44, h / 2);
+    const w = el.offsetWidth, h = el.offsetHeight, r = Math.min(el.matches(".chip") ? 22 : el.matches(".pic") ? 34 : 44, h / 2);
     if (!w) return;
     const pts = [];
     for (const [cx, cy, a] of [[w - r, h - r, 0], [r, h - r, 1], [r, r, 2], [w - r, r, 3]])
@@ -47,7 +52,7 @@ if (!CSS.supports("corner-shape", "squircle")) {
     el.style.clipPath = `path("M${pts.join("L")}Z")`;
   };
   const watch = new ResizeObserver((all) => all.forEach((e) => shape(e.target)));
-  document.querySelectorAll(".cards a, .cards .pic, .card").forEach((el) => watch.observe(el));
+  document.querySelectorAll(".cards a, .cards .pic, .card, .chip").forEach((el) => watch.observe(el));
 }
 
 const toronto = () => {
@@ -61,13 +66,14 @@ const toronto = () => {
 {
   const say = () => {
     const { hour: h, off } = toronto();
-    $("now").textContent =
+    const clock = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" }).format();
+    $("now").firstElementChild.textContent = `${clock} in Toronto. ` + (
       h < 7 ? "Probably asleep" :
       !off && h >= 9 && h < 15 ? "Probably in class" :
-      h >= 23 ? "Should be asleep" : "Probably making something";
+      h >= 23 ? "Should be asleep" : "Probably making something");
   };
   say();
-  setInterval(say, 60000);
+  setInterval(say, 10000);
 }
 
 /* The skyline: every dot is on or off, like the Pace drawing */
@@ -77,7 +83,7 @@ const toronto = () => {
   let w, h, solid, img, timer, mouse = { x: -999, y: -999 };
 
   const build = () => {
-    w = Math.ceil(innerWidth / CELL);
+    w = Math.ceil((innerWidth + (innerWidth < 1140 ? 0 : 90)) / CELL);
     h = Math.round(Math.min(innerHeight * 0.3, 260) / CELL);
     canvas.width = w; canvas.height = h;
     canvas.style.width = w * CELL + "px"; canvas.style.height = h * CELL + "px";
@@ -161,7 +167,9 @@ const toronto = () => {
 }
 
 $("copy").addEventListener("click", async ({ currentTarget: btn }) => {
-  try { await navigator.clipboard.writeText(btn.dataset.mail); btn.textContent = "Copied"; }
-  catch { btn.textContent = btn.dataset.mail; return; }
-  setTimeout(() => (btn.textContent = "Copy email"), 1600);
+  const tip = btn.nextElementSibling;
+  try { await navigator.clipboard.writeText(btn.dataset.mail); tip.textContent = "Copied"; }
+  catch { tip.textContent = btn.dataset.mail; }
+  btn.classList.add("said");
+  setTimeout(() => { tip.textContent = "Copy email"; btn.classList.remove("said"); }, 2400);
 });
