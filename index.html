@@ -4,22 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nathan Liu</title>
-<meta name="description" content="Nathan Liu goes to school in Toronto, runs, and makes things. Pace, BoxStudio, and one very good school lunch.">
+<meta name="description" content="Nathan Liu goes to school in Toronto, runs, and makes things. Pace, one very good school lunch, and BoxStudio.">
 <meta name="theme-color" content="#fbfbfa">
-<link rel="icon" type="image/svg+xml" href="assets/skip.svg">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="preload" href="assets/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script src="main.js" defer></script>
 </head>
 <body>
-<!-- Skip, redrawn as parts so the legs and eyes can move -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="s-body" viewBox="0 0 400 360"><path d="M194.507 26.943C142.812 34.547 98.264 41.288 95.513 41.923 85.107 44.325 79.373 51.261 80.286 60.343 80.827 65.727 108.413 244.134 109.561 249.669 111 260 116 266 126 264.5L276.276 241.539C277.499 241.272 290.108 239.239 304.296 237.021 341.006 231.282 345.974 228.316 345.994 212.12 346.008 201.188 314.092 26.686 311.239 22.091 304.104 10.603 306.183 10.516 194.507 26.943Z"/></symbol>
-  <symbol id="s-back" viewBox="0 0 400 360" overflow="visible"><path d="M109.561 249.669C110.181 252.663 100.663 267 98.054 267 97.658 267 90.121 259.646 81.306 250.659 56.611 225.482 44.429 222.167 31.615 237.136 12.041 260.004 30.263 303.982 70.264 330.412 98.349 348.969 103.214 346.717 149.655 293.656L182.175 256.5 185 222 112 230Z"/></symbol>
-  <symbol id="s-front" viewBox="0 0 400 360" overflow="visible"><path d="M199.427 254.114C199.628 254.326 210.638 271.375 223.895 292 260.831 349.467 255.723 347.9 326 323.307 374.849 306.213 381.387 301.391 381.329 282.5 381.24 253.255 346.836 245.221 300.633 263.656 290.288 267.784 292.283 268.878 281.681 253.263 274.544 242.75 274.196 241.994 276.276 241.539L266 215 196 225Z"/></symbol>
-  <symbol id="s-eyes" viewBox="0 0 400 360"><path d="M277.422 59.364C251.548 71.089 266.098 144 294.312 144 305.534 144 311.817 134.263 312.704 115.5 314.29 81.929 295.08 51.363 277.422 59.364M216.422 69.364C201.105 76.305 198.377 110.539 211.113 135.985 225.46 164.65 250.293 158.856 251.771 126.5 253.339 92.177 234.232 61.294 216.422 69.364"/></symbol>
-</svg>
-
 <main>
   <header>
     <h1>Hey, I’m Nathan Liu</h1>
@@ -28,24 +20,16 @@
 
   <ul class="cards">
     <li><a href="#pace"><span class="pic art"></span>Pace</a></li>
-    <li><a href="#boxstudio"><span class="pic sky"><svg  viewBox="0 0 400 360" aria-hidden="true"><use href="#s-back"/><use href="#s-front"/><use href="#s-body"/><use href="#s-eyes" class="eyes"/></svg></span>BoxStudio</a></li>
     <li><a href="#lunch"><span class="pic"><img src="assets/lunch.webp" width="1800" height="1013" alt=""></span>School lunch</a></li>
   </ul>
+  <p class="aside"><span>BoxStudio</span> We make games.</p>
 
   <section class="card" aria-label="Experience">
-    <button class="pet" id="pet" type="button" aria-label="Make Skip hop">
-      <svg viewBox="0 0 400 360" aria-hidden="true">
-        <g id="p-back"><use href="#s-back"/></g>
-        <g id="p-front"><use href="#s-front"/></g>
-        <use href="#s-body"/>
-        <use href="#s-eyes" class="eyes"/>
-      </svg>
-    </button>
     <dl>
       <div><dt>Pace</dt><dd>CEO</dd><dd>Now</dd></div>
-      <div><dt>BoxStudio</dt><dd>Co-founder</dd><dd>Now</dd></div>
       <div><dt>A.Y. Jackson S.S.</dt><dd>Student</dd><dd>Now</dd></div>
       <div><dt>Art Gallery of Ontario</dt><dd>Camp volunteer</dd><dd>2026</dd></div>
+      <div><dt>BoxStudio</dt><dd>Co-founder</dd><dd>Now</dd></div>
     </dl>
     <p>National Lifeguard, Standard First Aid, Emergency First Aid, CPR</p>
   </section>
@@ -65,24 +49,6 @@
     <h2 id="t-pace">Pace</h2>
     <p>Keeps a renovation in one place for the contractor and the client, from the first quote to the final walkthrough.</p>
     <p><a href="https://pace-five-theta.vercel.app" target="_blank" rel="noopener">Visit Pace</a></p>
-  </div>
-  <form method="dialog"><button aria-label="Close">Close</button></form>
-</dialog>
-
-<dialog id="boxstudio" aria-labelledby="t-box">
-  <button class="pic sky track" id="track" type="button" aria-label="Make Skip jump">
-    <span id="hurdles" aria-hidden="true"></span>
-    <svg class="runner" id="runner" viewBox="0 0 400 360" aria-hidden="true">
-      <g id="r-back"><use href="#s-back"/></g>
-      <g id="r-front"><use href="#s-front"/></g>
-      <use href="#s-body"/>
-      <use href="#s-eyes" class="eyes"/>
-    </svg>
-    <span class="score" id="score"></span>
-  </button>
-  <div class="text">
-    <h2 id="t-box">BoxStudio</h2>
-    <p>We make games.</p>
   </div>
   <form method="dialog"><button aria-label="Close">Close</button></form>
 </dialog>
