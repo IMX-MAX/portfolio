@@ -9,10 +9,18 @@
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="preload" href="assets/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<script>
+  // First visit in this tab: open with the flight (flight.js). Not when motion is turned down or a card is linked
+  try {
+    if (!location.hash && !sessionStorage.flown && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("fly");
+    sessionStorage.flown = 1;
+  } catch {}
+</script>
 <script src="main.js" defer></script>
 </head>
 <body>
 <canvas id="city" aria-hidden="true"></canvas>
+<button id="skip" type="button">Skip</button>
 
 <main id="page">
   <header>
