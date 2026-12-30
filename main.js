@@ -101,18 +101,18 @@ const ink = (hr) => {
   setInterval(say, 1000);
 }
 
-/* The background: places printed in dots, dissolving into one another.
+/* The background: places printed in dots.
    assets/places holds a grey picture of each one, by day and by night, wide and tall; clear areas are open sky.
-   The shader below turns them into three inks and adds the clouds, sun, moon, stars and moving water. */
+   The shader below prints them in flat tones with outlines, and adds the clouds, sun, moon, stars and moving water. */
 {
   const PLACES = [
-    { name: "skyline", sky: 1, sun: 1, lake: [0.735, 0.655] }, // lake: where the water starts, wide and tall
+    { name: "skyline", sky: 1, sun: 1, lake: [0.735, 0.938] }, // lake: where the water starts, wide and tall
     { name: "subway", focus: 0.62 },
     { name: "library", sky: 1 },
     { name: "ago", sky: 1, sun: 1 },
     { name: "valley", sky: 1, sun: 1, focus: 0.6 },
   ];
-  const HOLD = 9000, FADE = 3200;
+  const HOLD = 9000, FADE = 2600;
   const canvas = $("city"), GL = { alpha: true, antialias: false };
   const gl = canvas.getContext("webgl2", GL) || canvas.getContext("webgl", GL);
   const root = document.documentElement; // "fly" is on it while the opening plays
@@ -124,7 +124,7 @@ const ink = (hr) => {
     uniform vec4 fitA, fitB;   // which part of each picture is on screen
     uniform vec4 airA, airB;   // sky, sun, waterline, night
     uniform vec2 size, mouse, sun, pan;
-    uniform float time, sweep, reach, blend;
+    uniform float time, go, way, reach, blend;
     uniform vec3 ink;
 
     float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -154,35 +154,112 @@ const ink = (hr) => {
       }
       return d;
     }
-    float place(sampler2D t, vec4 fit, vec4 air, vec2 cell) {
-      vec2 uv = cell / size * fit.xy + fit.zw;
+    // One place at one dot: its tone, how far it stands out darker than its neighbours, and how far lighter
+    vec3 place(sampler2D t, vec4 fit, vec4 air, vec2 cell) {
+      vec2 uv = cell / size * fit.xy + fit.zw, px = fit.xy / size;
       if (air.z > 0. && uv.y > air.z) {
         float deep = (uv.y - air.z) / (1. - air.z);
         uv.x += sin(uv.y * 260. / (1. + deep * 3.) - time * 1.3 + noise(uv * vec2(14., 60.)) * 5.) * .0045 * (.25 + deep);
       }
-      vec4 c = texture2D(t, uv);
-      float d = 1. - c.r;
-      if (air.z > 0. && uv.y > air.z) d *= mix(.72, .9, air.w);
+      vec4 c = texture2D(t, uv, -.8);
+      float d = 1. - c.r, line = 1. - c.g, none = air.x > .5 ? -.12 : .3;
+      vec4 n = texture2D(t, uv - vec2(0, px.y), -.8), s = texture2D(t, uv + vec2(0, px.y), -.8), e = texture2D(t, uv + vec2(px.x, 0), -.8), w = texture2D(t, uv - vec2(px.x, 0), -.8);
+      vec4 near = mix(vec4(none), 1. - vec4(n.g, s.g, e.g, w.g), vec4(n.a, s.a, e.a, w.a));
+      float m = mix(none, line, c.a);
+      vec3 v = vec3(0, m - min(min(near.x, near.y), min(near.z, near.w)), max(max(near.x, near.y), max(near.z, near.w)) - m);
+      if (air.z > 0. && uv.y > air.z) { d *= mix(.72, .9, air.w); v.yz *= .6; }
       d = mix(.02 + .9 * pow(d, 1.35), .04 + .84 * pow(d, 1.25), air.w);
-      return air.x > .5 ? mix(heavens(cell, air), d, c.a) : mix(d, .7, (1. - c.a) * .6);
+      v.x = air.x > .5 ? mix(heavens(cell, air), d, c.a) : mix(d, .7, (1. - c.a) * .6);
+      return v;
+    }
+    vec3 from(vec2 cell) { return place(a, fitA, airA, cell); }
+    vec3 to(vec2 cell) { return place(b, fitB, airB, cell); }
+
+    /* Every place leaves in its own way. go runs from 0 to 1 */
+    // Down through the ground to the platform
+    vec3 sink(vec2 cell) {
+      float y = cell.y + size.y * 1.7 * go;
+      if (y < size.y) return from(vec2(cell.x, y));
+      if (y > size.y * 1.7) return to(vec2(cell.x, y - size.y * 1.7));
+      vec2 q = vec2(cell.x, y - size.y); float deep = q.y / size.y / .7;
+      if (q.y < 5.) return vec3(1, 1, 0); // pavement
+      if (deep > .8) { // the tiled roof of the station
+        vec2 g = vec2(q.x + 11. * mod(floor(q.y / 9.), 2.), q.y); return vec3(.3, 0, mod(g.y, 9.) < 1. || mod(g.x, 22.) < 1. ? 1. : 0.);
+      }
+      // Beds of soil and rock, all in dots: each bed has its own tone, frayed at the edges
+      vec2 p = q / size.y; float bend = p.y * 9. + 1.4 * cloud(p * vec2(1.6, 3.)) + .5 * cloud(p * vec2(9., 22.)), bed = floor(bend);
+      float grain = cloud(p * vec2(7., 26.) + bed * 5.), rock = smoothstep(.56, .6, cloud(p * vec2(11., 17.) + 40.));
+      return vec3(clamp(.1 + .42 * hash(vec2(bed, 4.)) + .3 * (grain - .5) + rock * .35 + deep * .12, 0., .85), 0, fract(bend) < .1 && grain > .42 ? 1. : 0.);
+    }
+    // A train goes by, right up close, and it is a different place behind it
+    vec3 pass(vec2 cell) {
+      float len = size.x * 1.9, x = cell.x - mix(size.x * 1.04, -len - size.x * .04, go), y = cell.y / size.y;
+      if (x < 0.) return from(cell);
+      if (x > len) return to(cell);
+      float car = mod(x, size.y * 1.9) / size.y, door = abs(mod(car, .63) - .315);
+      if (min(car, 1.9 - car) < .025) return vec3(.95, 0, 0); // where two cars join
+      if (y < .07) return vec3(.5, y > .06 ? 1. : 0., 0);
+      if (y > .93) return vec3(.8, y < .94 ? 1. : 0., 0);
+      if (door < .1 && y > .13) { // sliding doors
+        float rim = max(abs(door - .05) - .034, abs(y - .4) - .19);
+        return vec3(rim < 0. ? .82 : .1, rim < .008 && rim > 0. || abs(door - .1) < .004 || door < .004 ? 1. : 0., 0);
+      }
+      float pane = max(abs(door - .21) - .085, abs(y - .37) - .16);
+      if (pane < 0.) return vec3(fract((car + y * .35) * 3.) < .16 ? .3 : .8, 0, 0);
+      return vec3(y > .7 && y < .76 ? .6 : y > .76 ? .2 : .04, pane < .01 ? 1. : 0., 0);
+    }
+    // Panes turn over, one after another
+    vec3 turn(vec2 cell) {
+      float side = floor(size.y / 7.); vec2 g = floor(cell / side), q = cell - (g + .5) * side;
+      float k = clamp(go * 2.3 - (g.x * side / size.x + g.y * side / size.y) * .6 - .1 * hash(g), 0., 1.); k = k * k * (3. - 2. * k);
+      float open = abs(cos(k * 3.14159)), lean = 1. + q.x / side * sin(k * 3.14159) * .35; // nearer edge looks taller
+      if (k <= 0.) return from(cell);
+      if (k >= 1.) return to(cell);
+      vec2 r = vec2(q.x / max(open, .02), q.y / lean);
+      if (abs(r.x) > side * .5 || abs(r.y) > side * .5 * lean) return vec3(.0, 0, 0);
+      vec3 v = k < .5 ? from((g + .5) * side + r) : to((g + .5) * side + r);
+      if (side * .5 - abs(r.x) < 1. / max(open, .1) || side * .5 - abs(r.y) < 1.) v.y = 1.;
+      return v;
+    }
+    // Wind takes it away in flakes
+    vec3 blow(vec2 cell) {
+      vec2 g = floor(cell / 3.); float at = cell.x / size.x * .55 + .3 * noise(g / 11.) + .15 * hash(g), k = clamp(go * 1.9 - at, 0., 1.);
+      if (k <= 0.) return from(cell);
+      vec2 back = vec2(size.x * .5 * k * k * (.5 + noise(g / 7.)), (noise(vec2(g.x / 9. - go * 6., g.y / 5.)) - .5) * size.y * .5 * k);
+      vec2 f = floor((cell + back) / 3.);
+      return hash(f) > k * 1.25 && hash(f + 5.) > k * .9 ? from(cell + back) : to(cell);
+    }
+    // Up through the clouds
+    vec3 rise(vec2 cell) {
+      float y = cell.y - size.y * 1.8 * go;
+      vec2 q = vec2(cell.x, y) / size.y, p = q * vec2(1.5, 2.3) + vec2(3., 1.);
+      float thick = smoothstep(.45, .0, q.y) * smoothstep(-1.25, -.8, q.y), n = cloud(p) + .25 * cloud(p * 2.6 + 9.) - .12;
+      if (n + thick * 1.1 < 1.) return q.y > -.4 ? from(vec2(cell.x, max(y, 0.))) : to(vec2(cell.x, min(y + size.y * 1.8, size.y - 1.)));
+      // Lit from above: tops are bare paper, hollows and undersides fill with dots
+      float lit = n - cloud(p + vec2(.05, -.16)) - .25 * cloud((p + vec2(.05, -.16)) * 2.6 + 9.) + .12;
+      return vec3(clamp(.2 - lit * 2.1 + (.5 - n) * .7, .0, .7), 0, 0);
     }
     void main() {
       vec2 cell = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-      vec2 uv = cell / size;
-      // A soft front crosses the screen; each dot settles as it passes
-      float t = clamp((sweep * 1.6 - uv.x - .1 * (cloud(uv * vec2(5., 4.)) - .5)) / .6, 0., 1.), d;
-      if (t <= 0.) d = place(a, fitA, airA, cell);
-      else if (t >= 1.) d = place(b, fitB, airB, cell);
-      else d = mix(place(a, fitA, airA, cell), place(b, fitB, airB, cell), t);
-      if (blend > 0.) d = mix(d, place(b, fitB, airB, cell), blend);
-      d += .22 * max(0., 1. - distance(cell, mouse) / reach);
-      float v = clamp(d, 0., .99) * 3., step = floor(v);
-      step += v - step > texture2D(dots, (floor(cell) + .5) / 64.).r * .98 + .01 ? 1. : 0.;
-      float alpha = step < .5 ? 0. : step < 1.5 ? .38 : step < 2.5 ? .69 : .96;
-      gl_FragColor = vec4(mix(ink, ink * .72, step > 2.5 ? 1. : 0.) * alpha, alpha);
+      vec3 v;
+      if (go <= 0.) v = from(cell);
+      else if (way < .5) v = sink(cell);
+      else if (way < 1.5) v = pass(cell);
+      else if (way < 2.5) v = turn(cell);
+      else if (way < 3.5) v = blow(cell);
+      else v = rise(cell);
+      if (blend > 0.) v = mix(v, to(cell), blend);
+      // Printed flat: a few even tones, then outlines. Dark things get a line round them, light things get bare paper
+      float d = v.x + .2 * max(0., 1. - distance(cell, mouse) / reach);
+      float tone = d < .07 ? .016 : d < .2 ? .07 : d < .36 ? .2 : d < .55 ? .36 : d < .74 ? .62 : 1.;
+      float on = tone > texture2D(dots, (floor(cell) + .5) / 64.).r * .98 + .01 ? 1. : 0.;
+      if (v.z > .13) on = 0.;
+      if (v.y > .13) on = 1.;
+      float alpha = on * (v.y > .3 || d > .86 ? .8 : .42);
+      gl_FragColor = vec4(ink * alpha, alpha);
     }`;
 
-  let program, corner, at, cell, w, h, tall, shots = {}, dots, now = 0, next = -1, since = 0, began = 0, timer, trip, clock = 0, rate = 1, rush = false, mouse = [-999, -999];
+  let program, corner, at, cell, w, h, tall, shots = {}, dots, now = 0, next = -1, since = 0, began = 0, timer, frame, trip, clock = 0, rate = 1, rush = false, mouse = [-999, -999];
 
   const setup = () => {
     program = gl.createProgram();
@@ -212,6 +289,9 @@ const ink = (hr) => {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
         [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]
           .forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+        if (gl.generateMipmap && filter === gl.LINEAR && gl.VERTEX_ARRAY_BINDING) { // WebGL 2 only: steadier when shrunk
+          gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+        }
         Object.assign(shot, { ready: true, ratio: img.width / img.height }); ok();
       };
       img.onerror = () => ok(); // the picture is skipped, the page carries on
@@ -227,7 +307,7 @@ const ink = (hr) => {
 
   const build = () => {
     const W = innerWidth + (innerWidth < 1140 ? 0 : 90); // spare width for the slide
-    cell = Math.max(2, Math.round(Math.sqrt((W * innerHeight) / 900000)));
+    cell = Math.max(2, Math.round(1.55 + 0.95 * Math.sqrt((W * innerHeight) / 900000)));
     w = canvas.width = Math.ceil(W / cell); h = canvas.height = Math.ceil(innerHeight / cell);
     canvas.style.width = w * cell + "px"; canvas.style.height = h * cell + "px";
     tall = innerWidth < innerHeight;
@@ -285,7 +365,7 @@ const ink = (hr) => {
     gl.uniform2f(at("sun"), ...(view?.sun ?? disc)); gl.uniform2f(at("pan"), ...(view?.pan ?? [0, 0])); gl.uniform1f(at("blend"), view?.blend ?? 0);
     gl.uniform2f(at("size"), w, h); gl.uniform2f(at("mouse"), ...mouse); gl.uniform1f(at("reach"), 90 / cell);
     gl.uniform1f(at("time"), calm.matches ? 0 : performance.now() / 1000);
-    gl.uniform1f(at("sweep"), p * p * (3 - 2 * p));
+    gl.uniform1f(at("go"), p < 0.5 ? 4 * p ** 3 : 1 - 4 * (1 - p) ** 3); gl.uniform1f(at("way"), now);
     gl.uniform3f(at("ink"), ...ink(hour).map((n) => n / 255));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     canvas.classList.add("on");
@@ -300,11 +380,12 @@ const ink = (hr) => {
     next = n; began = calm.matches ? -FADE : performance.now(); // no sweep if motion is off
   };
   const run = () => {
-    clearTimeout(timer);
+    clearTimeout(timer); cancelAnimationFrame(frame);
     if (document.hidden || root.classList.contains("fly")) return;
     if (!calm.matches && next < 0 && performance.now() - since > HOLD && shot((now + 1) % PLACES.length).ready) go();
     draw();
-    timer = setTimeout(run, next >= 0 ? 33 : calm.matches ? 60000 : 66);
+    if (next >= 0) frame = requestAnimationFrame(run); // moving: every frame
+    else timer = setTimeout(run, calm.matches ? 60000 : 66);
   };
   const start = () => {
     setup(); build(); since = performance.now();
