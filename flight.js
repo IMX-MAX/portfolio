@@ -137,6 +137,9 @@ window.flight = async (gl, night) => {
     const t = arrive(y) - 1.6; add(cubes, STREET + lane, y + k * 6.1, 0.4, TRAM, 2.6, 5.8, 3.1, t, DRIVE, v, 9, 0.5); add(cubes, STREET + lane, y + k * 6.1, 3.5, WHITE, 2, 4, 0.5, t, DRIVE, v, 9, 0.5);
   }
 
+  // All of that belongs to the opening. The later flights run on a later clock, when it is gone
+  [cubes, gables, trees, wedges].forEach((list) => { for (let i = 11; i < list.length; i += 12) list[i] = Math.min(list[i], 40); });
+
   /* Downtown. Towers stand on the street grid, and nothing is built where the drone will fly */
   const route = track.slice(6 * RATE);
   const room = (x, y, w, d) => route.reduce((h, p) => Math.abs(p[0] - x) < w / 2 + 24 && Math.abs(p[1] - y) < d / 2 + 24 ? Math.min(h, p[2] - 28) : h, 999);
@@ -271,7 +274,7 @@ window.flight = async (gl, night) => {
   const VERTEX = `#version 300 es
     layout(location=0) in vec3 p; layout(location=1) in vec3 n;
     layout(location=2) in vec4 a; layout(location=3) in vec4 b; layout(location=4) in vec4 c;
-    uniform mat4 view, sunview; uniform float now, flip; uniform vec3 eye;
+    uniform mat4 view, sunview, put; uniform float now, flip; uniform vec3 eye;
     out vec3 rest, spot, norm, side, toward; out vec4 shade; flat out int mat; flat out float id; flat out vec2 heart, girth;
     float out3(float k) { return 1. - pow(1. - k, 3.); }
     float back(float k) { k -= 1.; return 1. + 2.4 * k * k * k + 1.4 * k * k; }
@@ -295,16 +298,16 @@ window.flight = async (gl, night) => {
       if (how == 3) { at.y += c.z * (now - c.x); q *= k; rest = q; }
       if (how == 5) { q *= k; at.z += 12. + 304. * (.5 - .5 * cos(now * .42 + s * 6.283)); }
       if (k <= 0.) q = vec3(0, 0, -400);
-      norm = m * turn;
+      norm = mat3(put) * m * turn;
       float bye = clamp((now - c.w) * 1.4, 0., 1.); at.z -= bye * bye * 260.;
-      spot = at + q; mat = int(a.w); id = s; toward = (eye - spot) * m;
+      spot = (put * vec4(at + q, 1)).xyz; mat = int(a.w); id = s; toward = (eye - spot) * mat3(put) * m;
       shade = sunview * vec4(spot + norm * 1.1, 1);
       gl_Position = view * vec4(spot.xy, spot.z * flip, 1);
     }`;
   const FRAGMENT = `#version 300 es
     precision highp float; precision highp sampler2DShadow;
     in vec3 rest, spot, norm, side, toward; in vec4 shade; flat in int mat; flat in float id; flat in vec2 heart, girth;
-    uniform sampler2DShadow dark; uniform sampler2D mirror; uniform vec3 eye, sun; uniform vec2 size; uniform float now, night, flip, ending;
+    uniform sampler2DShadow dark; uniform sampler2D mirror, atlas, still; uniform mat4 stillview; uniform vec3 eye, sun; uniform vec2 size; uniform float now, night, flip, ending, inside, open, cling, reach; uniform vec4 pits[4];
     out vec4 ink;
     ${NOISE}
     // Wall tone, glass tone, width of a bay, height of a floor | frame at the sides, sill, how deep the glass sits, shine
@@ -352,7 +355,7 @@ window.flight = async (gl, night) => {
     }
     void main() {
       if (flip < 0. && spot.z < .5) discard;
-      vec3 n = normalize(norm); float c = .4, glow = 0., far = distance(eye, spot);
+      vec3 n = normalize(norm); if (mat >= 30 && dot(n, eye - spot) < 0.) n = -n; float c = .4, glow = 0., far = distance(eye, spot);
       vec3 s = normalize(side); bool top = abs(s.z) > .7; bool curved = fract(s.x * s.y * 7.31) > 0. && abs(length(rest.xy - heart) - girth.x * .5) < girth.x * .02;
       float along = curved ? atan(rest.y - heart.y, rest.x - heart.x) * girth.x * .5 : dot(rest.xy, vec2(-s.y, s.x));
       if (mat < 8) {
@@ -367,6 +370,10 @@ window.flight = async (gl, night) => {
         if (top) c = .4; else { vec2 z = wall(vec2(along + id * 9., rest.z - .3), k, vec4(.3, .28, .35, .4), s, id * 40.); c = z.x; glow = z.y; if (c > .15) c *= 1. - .35 * b * max(step(fract(q.y), .14), step(fract(q.x), .08)); }
       } else if (mat == 17) { // leaves: lit clumps with dark gaps
         float a = noise(rest.xy * 1.1 + rest.z * .9) * .6 + noise(rest.xz * 2.6 + rest.y * 2.) * .4; c = mix(.1, .42, smoothstep(.32, .68, a)) * (.55 + .45 * clamp(s.z + .6, 0., 1.)); if (a < .2 && far < 200.) discard;
+        if (now > 40. && far < 260.) { // up close the edges fray into leaves and light comes through in flecks
+          vec3 l = rest * 2.6; float leaf = (noise(l.xy) + noise(l.yz + 7.) + noise(l.zx + 3.)) * .22 + (noise(l.xy * 2.3) + noise(l.zy * 2.3 + 5.)) * .17, rim = abs(dot(normalize(n), normalize(eye - spot))), near = smoothstep(260., 90., far);
+          if (leaf > mix(1.1, .36 + rim * .75, near)) discard; c = mix(c, mix(.06, .6, smoothstep(.3, .62, leaf)) * (.6 + .4 * s.z), near * .8);
+        }
       } else if (mat == 18) { // shopfronts
         if (top) c = .5; else { vec2 z = wall(vec2(along, rest.z * .8), vec4(.6, .16, 5., 8.), vec4(.07, .07, .7, 1.), s, 3.); c = z.x; glow = z.y > 0. ? .55 + .5 * z.y : 0.; }
       } else if (mat == 19) { // streetcar: red with a white band, dark windows
@@ -377,6 +384,18 @@ window.flight = async (gl, night) => {
         shine = (mat == 23 ? .6 : rest.z > 342. ? .16 : .03) * seen(v, s) * (1. - bars); glow = mat == 23 ? 1.4 : rest.z > 342. ? .9 * (1. - bars) : .16;
       } else if (mat == 24) { // the ballpark roof: ribs, seams and the lip where the panels slide
         float x = rest.x - heart.x, rib = abs(abs(mod(x, 21.) - 10.5) - 10.5); c = rib < 1.1 ? .4 : .92 - .12 * stripe((rest.y - heart.y) / 7., .9); if (abs(abs(x) - 42.) < 2.) c = .22;
+      } else if (mat >= 30) { // pieces of the four places carry their own tone; 31 is lit, 32 is glass
+        c = id; if (mat == 31) glow = 1.6; if (mat == 34) { float wave = noise(spot.xy * vec2(.5, 1.6)); c *= .85 + .3 * wave; glow = .16 + .5 * smoothstep(.45, .75, wave); } if (mat == 33) { float tuft = noise(spot.xy * vec2(1.9, 1.3)) * .6 + noise(spot.xy * .23) * .4; c *= mix(.45, 1.5, smoothstep(.3, .66, mix(noise(spot.xy * .09), tuft, smoothstep(170., 50., far)))); glow = .16 * smoothstep(.2, .5, c); } if (mat == 32) { shine = .3 * seen(normalize(eye - spot), n); glow = night * .5 * step(.5, hash(floor(rest.yz * .4))); }
+      } else if (mat == 26) { // the whole of Toronto, seen from above: streets, main roads, parks, rivers
+        for (int i = 0; i < 4; i++) { vec2 q = spot.xy - pits[i].xy; q = vec2(dot(q, vec2(pits[i].w, -pits[i].z)), dot(q, pits[i].zw)); // holes for the station stairs and the valley
+          if (i < 2 ? abs(q.x) < 3.4 && abs(q.y) < 7. : i == 2 && abs(q.x) < 239. && abs(q.y) < 829.) discard; }
+        vec4 m = texture(atlas, (spot.xy + vec2(10000., 1500.)) / 20480.); float blur = smoothstep(500., 2200., far);
+        vec2 g = vec2(mod(spot.x - (${STREET}.) + 45., 90.) - 45., mod(spot.y - 3890. + 65., 130.) - 65.);
+        float lane = step(min(abs(g.x) - 7., abs(g.y) - 6.), 0.), walk = step(min(abs(g.x) - 10., abs(g.y) - 9.), 0.) - lane;
+        float yard = .42 + .24 * (noise(spot.xy * .16) - .5), town = mix(mix(yard, .62, walk), .15, lane); town = mix(town, .4, blur);
+        float wood = mix(.14, .5, smoothstep(.3, .62, noise(spot.xy * .11) * .6 + noise(spot.xy * .035) * .4)), main = smoothstep(.42, .55, m.r);
+        c = mix(mix(town, wood, smoothstep(.4, .55, m.g)), .75, smoothstep(.45, .55, m.b)); c = mix(c, .1, main);
+        vec2 lamps = abs(fract(spot.xy / 45.) - .5); glow = main * (.35 + .8 * step(length(lamps), .12)) + (1. - m.g) * (1. - m.b) * (.6 * smoothstep(8., 0., length(vec2(abs(g.x) - 9., mod(g.y, 32.5) - 16.))) * (1. - blur) + .16 * blur * step(.6, hash(floor(spot.xy / 22.))));
       } else if (mat == 25) c = .34 * (.8 + .3 * step(.2, fract(along * .8)));
       else if (mat == 20) { // streets
         vec2 g = vec2(mod(spot.x - (${STREET}.) + 45., 90.) - 45., mod(spot.y - 3900. + 20., 130.) - 10.);
@@ -397,16 +416,22 @@ window.flight = async (gl, night) => {
         ink = vec4(vec3(clamp(v, 0., 1.)), 1.); return;
       }
       if (ending > 0. && (mat == 9 || mat == 11) && distance(heart, vec2(${TOWER})) < 60.) c *= 1. - .62 * ending * (1. - night); // the tower stands out against the sky
-      float low = mix(mix(.4, 1., smoothstep(-2., 46., spot.z)), 1., ending);
+      float low = mix(mix(.4, 1., smoothstep(-2., 46., spot.z)), 1., max(ending, open));
       if (night > .5) glow += shine * .1;
       float e = night > .5 ? c * (.05 * low + .05 * max(dot(n, sun), 0.)) * 2.6 + glow * 1.05 : c * (.55 * low * (.8 + .2 * n.z) + 1.46 * light(n)) * .8 + shine * (.6 + .4 * low);
       float v = night > .5 ? clamp(1.05 * pow(e, .95), 0., 1.) : clamp(1.03 + .225 * log2(e + .006), 0., 1.);
-      float haze = smoothstep(500., 3600., far) * .75 * (1. - ending);
+      if (inside > .5) v = clamp(1.03 + .225 * log2(c * (n.z > .5 ? .5 : n.z < -.5 ? .26 : mix(.2, .36, abs(n.x)) + .08 * n.y) * (1.15 - .5 * smoothstep(4., 60., far) * (1. - abs(dot(n, normalize(eye - spot))))) + glow + shine * .4 + .006), 0., 1.);
+      float haze = smoothstep(500., 3600. * reach, far) * .75 * (1. - ending) * (1. - inside);
       v = mix(v, night > .5 ? .2 : .97, haze * (night > .5 ? .8 : 1.));
       // Green says where to draw lines: every detail up close, only the edges of things further off, none in the distance
-      float key = mat == 20 ? .8 : (abs(n.z) > .7 ? .86 : .28 + .4 * step(.05, dot(n, sun)) + .1 * n.y) + .16 * (id - .5), close = mix(smoothstep(420., 110., far), 1., mat == 9 || mat == 11 && id > 0. && distance(heart, vec2(${TOWER})) < 60. || mat == 22 || mat == 23 ? 1. : ending);
+      float key = mat == 20 || mat == 26 ? .8 : (abs(n.z) > .7 ? .86 : .28 + .4 * step(.05, dot(n, sun)) + .1 * n.y) + .16 * (id - .5), close = mix(smoothstep(420., 110., far), 1., mat == 9 || mat == 11 && id > 0. && distance(heart, vec2(${TOWER})) < 60. || mat == 22 || mat == 23 ? 1. : ending);
       key = mix(mix(key, .8, smoothstep(700. - 600. * night, 2000. - 1500. * night, far)), v, close);
-      ink = vec4(v, key, v, 1. - smoothstep(3300., 4300., far) * (1. - ending));
+      float solid = 1. - smoothstep(3300. * reach, 4300. * reach, far) * (1. - ending);
+      if (cling > 0.) { // coming in to land: the finished picture settles onto the model
+        vec4 q = stillview * vec4(spot, 1); vec2 uv = q.xy / q.w * .5 + .5; uv.y = 1. - uv.y;
+        if (q.w > 0. && uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) { vec4 s = texture(still, uv); float k = cling * step(.5, s.a); v = mix(v, s.r, k); key = mix(key, s.g, k); }
+      }
+      ink = vec4(v, key, v, solid);
     }`;
   const build = (vs, fs) => {
     const g = gl.createProgram();
@@ -497,20 +522,21 @@ window.flight = async (gl, night) => {
   };
   // Rows of the matrix from right, up, forward; columns out, as WebGL wants them
   const matrix = (p, X, Y, Z, W) => [0, 1, 2].flatMap((i) => [X[i], Y[i], Z[i], W[i]]).concat([X, Y, Z, W].map((r) => (r[3] || 0) - dot(r, p)));
-  const lens = (cam, w, h) => { // the same crop main.js gives the picture
+  const lens = (cam, w, h, focus = 0.5) => { // the same crop main.js gives the picture
     const ratio = tall() ? 0.5625 : 1.6, sx = Math.min(1, w / h / ratio), sy = Math.min(1, ratio * h / w);
-    return { kx: 2 * cam.f / (ratio * sx), ky: 2 * cam.f / sy, up: 1 - 2 * (0.5 + cam.shift - (1 - sy) / 2) / sy };
+    return { kx: 2 * cam.f / (ratio * sx), ky: 2 * cam.f / sy, up: 1 - 2 * (0.5 + cam.shift - (1 - sy) * focus) / sy, side: -2 * (cam.slide || 0) / (ratio * sx) };
   };
   const sun = night ? unit([0.32, -0.56, 0.77]) : unit([-0.734, -0.459, 0.5]);
 
-  return {
-    length: LENGTH,
-    // Draws one moment and hands back the picture, with where the sky has turned to
-    frame(t, w, h, disc, lite) {
+  const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const lookThrough = (cam, l, n, f) => {
+    const { x, y, z } = basis(cam);
+    return matrix(cam.pos, x.map((v, i) => v * l.kx + y[i] * (l.side || 0)), z.map((v, i) => v * l.ky + y[i] * l.up), [...y.map((v) => v * (f + n) / (f - n)), -2 * f * n / (f - n)], y);
+  };
+  // Draws one moment. now: the clock the pieces go by; more: what the later flights add to the city
+  const shoot = ({ now: t, cam, l, w, h, near = 1.2, reach, mid, ending, open = 0, far = 1, water, lite, more }) => {
       fitTo(w, h);
-      const cam = camera(t), { x, y, z } = basis(cam), l = lens(cam, w, h), ending = smooth(12.6, 14.4, t), n = 1.2, f = 12000;
-      const view = matrix(cam.pos, x.map((v) => v * l.kx), z.map((v, i) => v * l.ky + y[i] * l.up), [...y.map((v) => v * (f + n) / (f - n)), -2 * f * n / (f - n)], y);
-      const reach = 420 + 1150 * ending, mid = cam.pos.map((v, i) => i === 2 ? 40 : v + (y[i] * 330) * (1 - ending)); if (ending) { mid[0] += (100 - mid[0]) * ending; mid[1] += (2150 - mid[1]) * ending; }
+      const view = lookThrough(cam, l, near, 14000);
       const sx = unit(cross(sun, [0, 0, 1])), sy = cross(sun, sx), snap = reach / 1024; // whole texels, so shadow edges hold still
       [sx, sy].forEach((a) => { const d = dot(a, mid), e = Math.round(d / snap) * snap - d; mid.forEach((_, i) => { mid[i] += a[i] * e; }); });
       const fresh = !lite || count++ % 4 === 0 || !sunview;
@@ -529,34 +555,49 @@ window.flight = async (gl, night) => {
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       const set = (p, view, flip) => {
         gl.useProgram(p.g); gl.uniformMatrix4fv(p.at("view"), false, view); gl.uniformMatrix4fv(p.at("sunview"), false, sunview);
-        gl.uniform1f(p.at("now"), t); gl.uniform1f(p.at("flip"), flip);
+        gl.uniform1f(p.at("now"), t); gl.uniform1f(p.at("flip"), flip); gl.uniformMatrix4fv(p.at("put"), false, still); gl.uniform3f(p.at("eye"), ...cam.pos);
       };
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, cave); gl.viewport(0, 0, 2048, 2048); if (night) gl.clear(gl.DEPTH_BUFFER_BIT);
-      if (!night && fresh) { gl.clear(gl.DEPTH_BUFFER_BIT); set(cast, sunview, 1); show((o) => Math.hypot(Math.max(o.lo[0] - mid[0], 0, mid[0] - o.hi[0]), Math.max(o.lo[1] - mid[1], 0, mid[1] - o.hi[1])) < reach + 200); }
+      if (!night && fresh) { gl.clear(gl.DEPTH_BUFFER_BIT); set(cast, sunview, 1); show((o) => Math.hypot(Math.max(o.lo[0] - mid[0], 0, mid[0] - o.hi[0]), Math.max(o.lo[1] - mid[1], 0, mid[1] - o.hi[1])) < reach + 200); more?.(cast, (p) => set(p, sunview, 1), true); }
 
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, depth);
       const scene = (flip, W, H) => {
         gl.viewport(0, 0, W, H); gl.clearColor(1, 1, 1, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        set(main, view, flip);
-        gl.uniform1i(main.at("dark"), 4); gl.uniform1i(main.at("mirror"), 5); gl.uniform3f(main.at("eye"), ...cam.pos); gl.uniform3f(main.at("sun"), ...sun);
-        gl.uniform2f(main.at("size"), w, h); gl.uniform1f(main.at("night"), +night); gl.uniform1f(main.at("ending"), ending);
-        show((o) => inView(o) && (flip > 0 || o.lo[1] < 2300));
+        const ready = (p) => {
+          set(p, view, flip);
+          ["dark", "mirror", "atlas", "still"].forEach((n, i) => gl.uniform1i(p.at(n), 4 + i)); gl.uniform3f(p.at("sun"), ...sun); gl.uniform2f(p.at("size"), w, h);
+          Object.entries({ night: +night, ending, open, reach: far, inside: 0, cling: 0 }).forEach(([n, v]) => gl.uniform1f(p.at(n), v));
+        };
+        ready(main); show((o) => inView(o) && (flip > 0 || o.lo[1] < 2300));
+        if (flip > 0) { if (!more) land(); lake(); more?.(main, ready, false); }
       };
-      if (t > 8 && (!lite || count % 2)) { gl.bindFramebuffer(gl.FRAMEBUFFER, stage.mirror); scene(-1, stage.mw, stage.mh); }
+      if (water && (!lite || count % 2)) { gl.bindFramebuffer(gl.FRAMEBUFFER, stage.mirror); scene(-1, stage.mw, stage.mh); }
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, stage.glass);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, stage.draw); scene(1, w, h); land(); lake();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, stage.draw); scene(1, w, h);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, stage.draw); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, stage.copy);
       gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
 
-      // The sun hangs in one spot of the real sky: find it from the last view, then look for it in this one
-      const last = camera(LENGTH), m = lens(last, w, h), ray = [(disc[0] * h / w * 2 - 1) / m.kx, 1, (1 - disc[1] * 2 - m.up) / m.ky], a = dot(ray, x), b = dot(ray, y), c = dot(ray, z);
+  };
+  // The sun hangs in one spot of the real sky: where it sits in a finished view, and where that puts it in this one
+  const aim = (cam, l, disc, w, h) => { const { x, y, z } = basis(cam), a = (disc[0] * h / w * 2 - 1 - (l.side || 0)) / l.kx, c = (1 - disc[1] * 2 - l.up) / l.ky; return unit(y.map((v, i) => v + x[i] * a + z[i] * c)); };
+  const spotted = (ray, cam, l, w, h) => { const { x, y, z } = basis(cam), a = dot(ray, x), b = dot(ray, y), c = dot(ray, z); return b > 0.05 ? [(a / b * l.kx + (l.side || 0) + 1) / 2 * w / h, (1 - (c / b * l.ky + l.up)) / 2] : [-9, -9]; };
+
+  const world = {
+    length: LENGTH,
+    frame(t, w, h, disc, lite) {
+      const cam = camera(t), { y } = basis(cam), l = lens(cam, w, h), ending = smooth(12.6, 14.4, t), last = camera(LENGTH);
+      const reach = 420 + 1150 * ending, mid = cam.pos.map((v, i) => i === 2 ? 40 : v + (y[i] * 330) * (1 - ending)); if (ending) { mid[0] += (100 - mid[0]) * ending; mid[1] += (2150 - mid[1]) * ending; }
+      shoot({ now: t, cam, l, w, h, reach, mid, ending, water: t > 8, lite });
       return {
-        texture: stage.out, sun: b > 0.05 ? [(a / b * l.kx + 1) / 2 * w / h, (1 - (c / b * l.ky + l.up)) / 2] : [-9, -9],
+        texture: stage.out, sun: spotted(aim(last, lens(last, w, h), disc, w, h), cam, l, w, h),
         pan: [Math.atan2(y[0], y[1]) * 0.9, -Math.asin(y[2]) * 0.9], blend: smooth(LENGTH - 0.55, LENGTH - 0.03, t),
       };
     },
+    // What travel.js builds the other flights from
+    kit: { gl, night, build, batch, tiles, face, flatten, cube, gable, ball, wedge, rounds: prism(28, 0), eights: prism(8, 0.5), pyramid, main, VERTEX, FRAGMENT, NOISE, STREET, smooth, unit, sub, dot, cross, basis, lens, lookThrough, shoot, aim, spotted, tall, end: { pos: end[0], look: end[1], roll: 0, f: end[3], shift: end[4] }, trash, picture: () => stage.out },
     free() { stage?.free(); trash.forEach((f) => f()); gl.deleteTexture(depth); gl.deleteFramebuffer(cave); gl.deleteProgram(main.g); gl.deleteProgram(cast.g); },
   };
+  return world;
 };

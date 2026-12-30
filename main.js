@@ -259,7 +259,10 @@ const ink = (hr) => {
       gl_FragColor = vec4(ink * alpha, alpha);
     }`;
 
-  let program, corner, at, cell, w, h, tall, shots = {}, dots, now = 0, next = -1, since = 0, began = 0, timer, frame, trip, clock = 0, rate = 1, rush = false, mouse = [-999, -999];
+  // Too slow for the flights? Remember it for the visit
+  const recall = () => { try { return !!sessionStorage.heavy; } catch { return false; } };
+  const tire = () => { heavy = true; try { sessionStorage.heavy = 1; } catch {} };
+  let program, corner, at, cell, w, h, tall, shots = {}, dots, now = 0, next = -1, since = 0, began = 0, timer, frame, trip, clock = 0, rate = 1, rush = false, world, heavy = recall(), packing = false, packed = -1, mouse = [-999, -999];
 
   const setup = () => {
     program = gl.createProgram();
@@ -336,22 +339,49 @@ const ink = (hr) => {
   const land = () => {
     root.classList.remove("fly");
     if (!trip) return;
-    trip.free(); trip = null; since = performance.now(); shot(1);
+    if (trip.leg === undefined) { shot(1); if (trip.slow > 45) tire(); } // the opening
+    else { now = next; next = -1; shot((now + 1) % PLACES.length); if (trip.slow > 60) tire(); }
+    rate = 1; rush = false; trip = null; since = performance.now();
     run();
+  };
+  const script = (src) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement("script"), { src, onload: ok, onerror: no })));
+  const city = async () => { // the 3D city, built once and kept until night falls or the sun comes up
+    if (world && world.night !== dark()) { world.free(); world = null; packed = -1; }
+    if (world) return world;
+    if (!window.flight) await script("flight.js");
+    return world = Object.assign(await flight(gl, dark()), { night: dark() });
+  };
+  // Gets the next flight ready while the page rests on a picture. If anything is missing, the simpler moves above take over
+  const pack = async () => {
+    if (heavy || calm.matches || !gl.VERTEX_ARRAY_BINDING || packing || packed === now || trip || next >= 0) return;
+    packing = true;
+    try {
+      const c = await city(); if (!window.travel) await script("travel.js");
+      c.routes ||= await travel(c); const leg = now; await c.routes.load(leg); packed = leg;
+    } catch (e) { console.warn(e); heavy = true; }
+    packing = false; rebind();
+  };
+  const depart = async () => {
+    const leg = now, to = (now + 1) % PLACES.length;
+    try {
+      const { routes } = await city(), scenes = await routes.load(leg);
+      if (trip || next >= 0 || now !== leg) return;
+      trip = Object.assign(routes.make(leg, scenes, [shot(leg), shot(to)]), { leg, stamp: performance.now(), slow: 16 });
+      next = to; clock = 0; rate = 1; rush = false; clearTimeout(timer); requestAnimationFrame(fly);
+    } catch (e) { console.warn(e); heavy = true; trip = null; next = -1; rebind(); run(); }
   };
   const takeoff = async () => {
     try {
-      await new Promise((ok, no) => document.head.append(Object.assign(document.createElement("script"), { src: "flight.js", onload: ok, onerror: no })));
-      const ready = await flight(gl, dark());
-      if (!root.classList.contains("fly")) return ready.free(), rebind();
-      trip = Object.assign(ready, { stamp: performance.now(), slow: 16 });
+      const ready = await city();
+      if (!root.classList.contains("fly")) return rebind();
+      trip = Object.assign({}, ready, { stamp: performance.now(), slow: 16 });
       clock = 0; root.classList.add("up"); requestAnimationFrame(fly);
     } catch (e) { console.warn(e); rebind(); land(); run(); }
   };
 
   const draw = () => {
     if (!shot(now).ready || !dots.ready) return;
-    const { hour } = toronto(), p = next < 0 ? 0 : Math.min(1, (performance.now() - began) / FADE);
+    const { hour } = toronto(), p = trip || next < 0 ? 0 : Math.min(1, (performance.now() - began) / FADE);
     // Sun by day, moon by night, crossing left to right with the real hour
     const arc = dark() ? ((hour + 5.5) % 24) / 12 : (hour - 6.5) / 12;
     const disc = [(w / h) * (0.06 + 0.88 * arc), 0.4 - 0.31 * Math.sin(Math.PI * arc)], view = trip?.frame(clock, w, h, disc, trip.lite);
@@ -359,30 +389,33 @@ const ink = (hr) => {
     bind(now, 0, "A"); bind(next < 0 ? now : next, 1, "B");
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dots.tex);
     if (view) {
+      if (view.back > 0) bind(now, 1, "B"); // leaving one picture, or arriving at the next
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, view.texture);
       gl.uniform4f(at("fitA"), 1, -1, 0, 1); gl.uniform4f(at("airA"), 1, 1, 0, +dark()); // drawn upside down, sky behind
     }
-    gl.uniform2f(at("sun"), ...(view?.sun ?? disc)); gl.uniform2f(at("pan"), ...(view?.pan ?? [0, 0])); gl.uniform1f(at("blend"), view?.blend ?? 0);
+    gl.uniform2f(at("sun"), ...(view?.sun ?? disc)); gl.uniform2f(at("pan"), ...(view?.pan ?? [0, 0])); gl.uniform1f(at("blend"), Math.max(view?.blend ?? 0, view?.back ?? 0));
     gl.uniform2f(at("size"), w, h); gl.uniform2f(at("mouse"), ...mouse); gl.uniform1f(at("reach"), 90 / cell);
     gl.uniform1f(at("time"), calm.matches ? 0 : performance.now() / 1000);
     gl.uniform1f(at("go"), p < 0.5 ? 4 * p ** 3 : 1 - 4 * (1 - p) ** 3); gl.uniform1f(at("way"), now);
     gl.uniform3f(at("ink"), ...ink(hour).map((n) => n / 255));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     canvas.classList.add("on");
-    if (p === 1) { now = next; next = -1; since = performance.now(); shot((now + 1) % PLACES.length); }
+    if (p === 1 && !trip) { now = next; next = -1; since = performance.now(); shot((now + 1) % PLACES.length); }
   };
 
   const go = () => {
-    if (trip) return;
+    if (trip) return void (rush = true); // already flying: hurry up
     const n = (now + 1) % PLACES.length;
     if (next >= 0) return;
     if (!shot(n).ready) return shot(n).done.then(() => { if (shot(n).ready) { go(); run(); } });
+    if (!heavy && world?.routes && world.night === dark() && packed === now) return void depart();
     next = n; began = calm.matches ? -FADE : performance.now(); // no sweep if motion is off
   };
   const run = () => {
     clearTimeout(timer); cancelAnimationFrame(frame);
-    if (document.hidden || root.classList.contains("fly")) return;
-    if (!calm.matches && next < 0 && performance.now() - since > HOLD && shot((now + 1) % PLACES.length).ready) go();
+    if (document.hidden || trip || root.classList.contains("fly")) return;
+    if (next < 0 && performance.now() - since > 1500) pack();
+    if (!calm.matches && next < 0 && performance.now() - since > (packing ? HOLD * 2 : HOLD) && shot((now + 1) % PLACES.length).ready) go();
     draw();
     if (next >= 0) frame = requestAnimationFrame(run); // moving: every frame
     else timer = setTimeout(run, calm.matches ? 60000 : 66);
@@ -413,10 +446,10 @@ const ink = (hr) => {
   if (gl) {
     if (!(window.WebGL2RenderingContext && gl instanceof WebGL2RenderingContext)) root.classList.remove("fly");
     start();
-    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); clearTimeout(timer); trip = null; root.classList.remove("fly"); });
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); clearTimeout(timer); trip = world = null; next = packed = -1; root.classList.remove("fly"); });
     canvas.addEventListener("webglcontextrestored", start);
     document.addEventListener("visibilitychange", () => { since = performance.now(); run(); });
-    addEventListener("resize", () => { build(); shot(now).done.then(draw); });
+    addEventListener("resize", () => { build(); if (next >= 0) shot(next); shot(now).done.then(draw); });
     addEventListener("nextplace", () => { go(); run(); });
     addEventListener("pointermove", (e) => {
       if (e.pointerType === "mouse") mouse = [e.clientX / cell, e.clientY / cell];
