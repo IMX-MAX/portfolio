@@ -241,9 +241,9 @@ const ink = (hr) => {
     gl.uniform4f(at("air" + name), p.sky || 0, p.sun || 0, p.lake ? p.lake[+tall] : 0, +(dark() && p.name !== "subway"));
   };
   // The opening flight, printed over the first place until the two match
-  const fly = () => {
+  const fly = (stamp) => { // the screen's own clock, so every frame moves evenly
     if (!trip) return;
-    const stamp = performance.now(), step = stamp - trip.stamp; trip.stamp = stamp;
+    const step = Math.max(0, stamp - trip.stamp); trip.stamp = stamp;
     if (document.hidden) return void requestAnimationFrame(fly);
     rate += ((rush ? Math.max(5, (trip.length - clock) / 0.9) : 1) - rate) * Math.min(1, step / 220); // wind up, don't jump
     clock += rate * Math.min(step, 100) / 1000; // a stutter slows the film instead of cutting it
@@ -265,7 +265,7 @@ const ink = (hr) => {
       const ready = await flight(gl, dark());
       if (!root.classList.contains("fly")) return ready.free(), rebind();
       trip = Object.assign(ready, { stamp: performance.now(), slow: 16 });
-      clock = 0; root.classList.add("up"); fly();
+      clock = 0; root.classList.add("up"); requestAnimationFrame(fly);
     } catch (e) { console.warn(e); rebind(); land(); run(); }
   };
 

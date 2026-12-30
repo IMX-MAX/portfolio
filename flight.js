@@ -9,41 +9,53 @@ window.flight = async (gl, night) => {
   /* ---------- Where the drone goes ---------- */
   // time, position, what it looks at, bank, lens (picture heights), lens shift
   const path = [
-    [0, [420, 6500, 520], [160, 5700, 60], 0, 0.7],
-    [1.0, [300, 5900, 215], [60, 5250, 30], 0.35, 0.62],
-    [1.9, [60, 5330, 66], [-150, 4750, 25], 0.55, 0.52],
-    [2.8, [-190, 4760, 44], [-90, 4200, 25], -0.65, 0.5],
-    [3.6, [-110, 4230, 58], [-60, 3700, 30], -0.4, 0.5],
-    [4.3, [-60, 3830, 40], [-60, 3400, 34], 0.1, 0.48],
-    [5.1, [-54, 3520, 14], [-62, 3120, 30], 0.3, 0.44],
-    [5.9, [-66, 3240, 30], [-56, 2860, 42], -0.4, 0.44],
-    [6.7, [-58, 2960, 62], [-70, 2600, 66], 0.12, 0.46],
-    [7.5, [-90, 2620, 120], [-330, 2150, 190], 0.4, 0.5],
+    [0, [400, 6500, 500], [170, 5700, 90], 0, 0.66],
+    [1.1, [270, 5830, 215], [60, 5130, 40], 0.22, 0.62],
+    [2.1, [40, 5230, 78], [-120, 4600, 30], 0.3, 0.55],
+    [3.0, [-125, 4680, 56], [-95, 4080, 30], -0.24, 0.52],
+    [3.8, [-88, 4190, 54], [-60, 3640, 32], -0.2, 0.5],
+    [4.6, [-58, 3750, 36], [-60, 3260, 33], 0.04, 0.47],
+    [5.4, [-55, 3370, 20], [-61, 2920, 34], 0.14, 0.45],
+    [6.2, [-63, 3010, 36], [-66, 2570, 62], -0.12, 0.45],
+    [7.0, [-84, 2630, 92], [-190, 2200, 130], 0.1, 0.48],
   ];
   // Round the tower one and a quarter times, climbing
   for (let i = 0; i <= 9; i++) {
-    const t = 8.2 + i * 0.41, a = -i * Math.PI / 4, r = 215 - 75 * Math.sin(Math.PI * i / 9) + (i ? 0 : 40);
-    path.push([t, [TOWER[0] + r * Math.cos(a), TOWER[1] + r * Math.sin(a), 150 + i * 27], [TOWER[0], TOWER[1], 190 + i * 19], 0.42, 0.52]);
+    const t = 8.05 + i * 0.405, a = 0.12 - i * (Math.PI / 4 + 0.0133), r = 300 - 70 * Math.sin(Math.PI * i / 9);
+    path.push([t, [TOWER[0] + r * Math.cos(a), TOWER[1] + r * Math.sin(a), 200 + i * 19], [TOWER[0], TOWER[1], 210 + i * 15], 0.3, 0.52]);
   }
   const tall = () => innerWidth < innerHeight;
   const end = tall() ? [[-60, -60, 16], [-60, 2000, 16], 0, 0.8, 0.43] : [[0, -60, 16], [0, 2000, 16], 0, 2.05, 0.22];
-  path.push([12.9, [-330, 1010, 210], [tall() ? -400 : -150, 2000, 150], -0.1, 0.72, 0.05], [LENGTH - 0.6, ...end], [LENGTH, ...end]);
+  path.push([12.6, [-345, 1130, 225], [tall() ? -400 : -150, 2000, 150], -0.05, 0.72, 0.05], [LENGTH - 0.4, ...end], [LENGTH, ...end]);
 
   const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   const flat = path.map(([t, p, q, roll, f, shift = 0]) => [t, ...p, ...q, roll, Math.log(f), shift]);
-  const camera = (t) => {
-    t = Math.min(LENGTH, Math.max(0, t));
+  const rough = (t) => {
+    if (t < 0) { const a = rough(0), b = rough(0.1); return a.map((v, n) => v + (b[n] - v) * t * 10); } // before the start: straight back
+    t = Math.min(LENGTH, t);
     let i = flat.findIndex((k) => k[0] > t); if (i < 0) i = flat.length - 1;
     const b = flat[i], a = flat[i - 1], z = flat[i - 2], c = flat[i + 1], d = b[0] - a[0], u = (t - a[0]) / d;
     const v = a.map((_, n) => {
-      const ma = z ? (b[n] - z[n]) / (b[0] - z[0]) : (b[n] - a[n]) / d, mb = c ? (c === flat.at(-1) ? 0 : (c[n] - a[n]) / (c[0] - a[0])) : 0;
+      const ma = b === flat.at(-1) ? 0 : z ? (b[n] - z[n]) / (b[0] - z[0]) : (b[n] - a[n]) / d, mb = c ? (c === flat.at(-1) ? 0 : (c[n] - a[n]) / (c[0] - a[0])) : 0;
       return (2 * u ** 3 - 3 * u * u + 1) * a[n] + (u ** 3 - 2 * u * u + u) * d * ma + (3 * u * u - 2 * u ** 3) * b[n] + (u ** 3 - u * u) * d * mb;
     });
-    const jolt = 1 - smooth(11, 13.5, t);
-    return {
-      pos: [v[1] + jolt * 0.5 * Math.sin(t * 23), v[2], v[3] + jolt * 0.4 * Math.sin(t * 31)], look: [v[4], v[5], v[6]],
-      roll: v[7] + jolt * 0.012 * Math.sin(t * 19), f: Math.exp(v[8]), shift: v[9],
-    };
+    return v.slice(1);
+  };
+  // The keys only sketch the route. Averaging it over the moments around each one rounds off every change of
+  // speed, turn and tilt; the averaging fades out at the end, so the last view is met exactly
+  const RATE = 60, track = Array.from({ length: LENGTH * RATE + 1 }, (_, i) => {
+    const t = i / RATE, wide = 0.42 * (1 - smooth(12.8, 14.6, t)), sum = Array(9).fill(0);
+    let all = 0;
+    for (let k = -12; k <= 12; k++) {
+      const share = Math.exp(-((k / 5) ** 2) / 2), v = rough(t + k / 5 * wide);
+      all += share; v.forEach((x, n) => { sum[n] += x * share; });
+    }
+    return sum.map((x) => x / all);
+  });
+  const camera = (t) => {
+    const at = Math.min(LENGTH, Math.max(0, t)) * RATE, i = Math.min(track.length - 2, Math.floor(at)), u = at - i;
+    const v = track[i].map((x, n) => x + (track[i + 1][n] - x) * u);
+    return { pos: v.slice(0, 3), look: v.slice(3, 6), roll: v[6], f: Math.exp(v[7]), shift: v[8] };
   };
   // When the drone gets to a given street, so blocks can land just ahead of it
   const arrive = (y) => { let a = 0, b = 8; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; camera(m).pos[1] > y ? a = m : b = m; } return a; };
@@ -91,7 +103,7 @@ window.flight = async (gl, night) => {
   // Downtown, box for box as in the picture, stacked in slabs
   for (const [m, x, y, z, w, d, h] of boxes) {
     const shore = y < 1845, n = m === ROOF ? 1 : Math.max(1, Math.round(h / 34)), far = Math.hypot(x - TOWER[0], y - TOWER[1]);
-    const t = shore ? rnd(10.9, 12.6) : 6.3 + Math.min(far, 1500) / 800 + rnd(0, 1.3);
+    const t = shore ? rnd(10.9, 12.6) : 5.2 + Math.min(far, 1500) / 800 + rnd(0, 1.3);
     for (let k = 0; k < n; k++) add(cubes, x + w / 2, y + d / 2, z + k * h / n, m, w, d, h / n, t + (z / 90 + k) * 0.11 + (m === ROOF ? 0.4 : 0), shore ? SHOOT : rnd() < 0.5 ? FLY : DROP, rnd(0.6, 0.9));
   }
 
@@ -107,7 +119,7 @@ window.flight = async (gl, night) => {
   };
   const shaft = [[33, 0], [26, 40], [20.5, 100], [16.5, 170], [13.5, 250], [11.5, 330], [10.5, 345]], turned = [];
   const part = (rings, m, t, how, at = TOWER, legs) => turned.push([lathe(rings, legs), [at[0], at[1], 0, m, 1, 1, 1, rnd(), t, how, 0.8, 99]]);
-  for (let i = 1; i < shaft.length; i++) part([shaft[i - 1], shaft[i]], 9, 7.0 + i * 0.36, DROP, TOWER, true);
+  for (let i = 1; i < shaft.length; i++) part([shaft[i - 1], shaft[i]], 9, 6.7 + i * 0.4, DROP, TOWER, true);
   part([[10, 330], [17, 334], [24, 338], [25.5, 342], [24, 346]], WHITE, 9.7, DROP); part([[24, 346], [24.4, 347], [24.4, 352], [24, 353]], 10, 9.85, DROP);
   part([[24, 353], [25, 354], [25, 357], [23, 358]], WHITE, 10, DROP); part([[23, 358], [22.6, 359], [22, 364]], 10, 10.1, DROP);
   part([[22, 364], [22, 366], [12, 371], [7.5, 374], [6.6, 440], [6, 446]], 9, 10.25, DROP); part([[6, 444], [9.2, 447], [9.2, 449]], WHITE, 10.5, DROP);
@@ -322,7 +334,7 @@ window.flight = async (gl, night) => {
       const last = camera(LENGTH), m = lens(last, w, h), ray = [(disc[0] * h / w * 2 - 1) / m.kx, 1, (1 - disc[1] * 2 - m.up) / m.ky], a = dot(ray, x), b = dot(ray, y), c = dot(ray, z);
       return {
         texture: stage.out, sun: b > 0.05 ? [(a / b * l.kx + 1) / 2 * w / h, (1 - (c / b * l.ky + l.up)) / 2] : [-9, -9],
-        pan: [Math.atan2(y[0], y[1]) * 0.9, -Math.asin(y[2]) * 0.9], blend: smooth(LENGTH - 0.7, LENGTH - 0.05, t),
+        pan: [Math.atan2(y[0], y[1]) * 0.9, -Math.asin(y[2]) * 0.9], blend: smooth(LENGTH - 0.55, LENGTH - 0.03, t),
       };
     },
     free() { stage?.free(); trash.forEach((f) => f()); gl.deleteTexture(depth); gl.deleteFramebuffer(cave); gl.deleteProgram(main.g); gl.deleteProgram(cast.g); },
